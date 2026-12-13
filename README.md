@@ -28,8 +28,8 @@ This repository contains the native Android application, a responsive download w
 | Choose a familiar language | Eight language editions, localized prompts, and spoken responses where a device voice is available. |
 | See the actual portal | A separate Android WebView displays the website in a desktop-style, 16:9 viewing area. |
 | Fill supported fields by voice | Recognized field adapters connect spoken answers to the current field, with review and correction. |
-| Use native Android permissions | Location is requested only while filing a Bengaluru civic complaint. Microphone permission is requested on the first mic tap. Android controls the permission choices. |
-| File a Bengaluru civic complaint | Confirm the spoken complaint and detected location, then send it from the signed-in Google account to the BBMP Commissioner's published address. The app saves a JanVoice reference and the real Gmail send result. |
+| Use native Android permissions | Complaints route directly to Bengaluru. Microphone permission is requested on the first mic tap. Android controls the permission choices. |
+| File a Bengaluru civic complaint | Confirm the spoken complaint and optional photos, then send it from the signed-in Google account to the BBMP Commissioner's published address. The app saves a JanVoice reference and the real Gmail send result. |
 | Review a complaint later | My complaints shows the transcript, place, BBMP destination, timestamp, JanVoice reference, and whether Gmail accepted the message. An official BBMP acknowledgment remains pending until BBMP responds. |
 | Reuse a phone number | A system picker can offer a SIM-associated number for a phone field. Choosing it fills the field directly; the user can check it on the portal before continuing. |
 | Speak numbers and dates | Supports incremental entry, correction, and date validation; spoken-number coverage varies by language. |
@@ -75,7 +75,7 @@ flowchart LR
     J --> T[Android text-to-speech]
     A --> S[Encrypted local profile and receipts]
     A --> G[Firebase Google sign-in]
-    G --> C[Complaint review and location permission]
+    G --> C[Review complaint and optional photos]
     C --> WORKER[Cloudflare Worker on free plan]
     WORKER --> DB[Firestore in Mumbai]
     WORKER --> MAIL[User-authorized Gmail API]
@@ -115,7 +115,7 @@ No paid generative AI API is required by the current Android voice path. Governm
 | Motion | GSAP, CSS, canvas | Scroll effects, waveform visuals, and animations. |
 | Transliteration | Sanscript | Indic-script helpers in web code. |
 | Website hosting | Firebase Hosting | Static download website. |
-| Complaint API | Cloudflare Workers Free, JavaScript, jose | Verifies Firebase identity and Bengaluru location, records each ticket, checks the Gmail sending account, and returns the send result. |
+| Complaint API | Cloudflare Workers Free, JavaScript, jose | Verifies Firebase identity, records each ticket, checks the Gmail sending account, and returns the send result. |
 | Complaint database | Cloud Firestore Native, `asia-south1` | Stores each signed-in citizen's complaint history. Direct client reads and writes are denied by Firestore rules. |
 | Complaint email | Gmail API, user-granted `gmail.send` | Sends the citizen-confirmed complaint from their Google account to BBMP's published Commissioner contact. |
 | Desktop API | Python, FastAPI, Uvicorn, Pydantic | Optional local API, validation, speech, and workflow endpoints. |
@@ -158,7 +158,7 @@ All eight languages are part of the product scope. Every language needs the same
 
 ## Civic complaints
 
-The Android app requests location only after the citizen chooses **File a civic complaint**. The current direct-filing service is limited to Bengaluru. The app checks the location fix and asks the citizen to review the complaint and place before any email is sent. It does not open a complaint website.
+Choose **File a civic complaint**, describe the issue and its street or landmark, and review the Bengaluru recipient. Attach up to three photos from the camera or gallery before sending. Filing works from anywhere without a location permission prompt.
 
 After Google sign-in, the citizen grants Gmail send permission. JanVoice verifies that the Gmail account matches the signed-in account, stores the complaint under that citizen's Firestore history, and emails it to the BBMP Commissioner's published address, `comm@bbmp.gov.in`. My complaints displays the original transcript, place, recipient, timestamp, JanVoice reference, and the result returned by Gmail. A JanVoice reference is not an official BBMP case number. A Gmail success means Google accepted the outgoing email; it does not confirm BBMP receipt, registration, or resolution. The app reports those as pending until BBMP responds.
 
@@ -241,7 +241,7 @@ Directory sources: [portals.py](backend/app/agent/portals.py) and Android additi
 
 - Local Android speech processing does not require a paid transcription API. Device speech services and installed voices have their own behavior and availability.
 - Location permission is requested only when filing a civic complaint. Microphone permission uses the native dialog on the first mic tap. JanVoice does not request access to the contacts list. The optional Google Play services Phone Number Hint picker offers SIM-associated numbers without a contacts permission; selecting a number fills the phone field directly. A SIM number may be unavailable or outdated, so check the portal field before continuing.
-- Complaint text and location are stored in Firestore under the signed-in user's identity. The message is sent only after review and Gmail send consent. Use My complaints to see Gmail's send result. BBMP acknowledgement and case status are unavailable until the authority responds.
+- Complaint text and attachment count are stored in Firestore under the signed-in user's identity. The message is sent only after review and Gmail send consent. Use My complaints to see Gmail's send result. BBMP acknowledgement and case status are unavailable until the authority responds.
 - Details entered into a government form go to that portal. Google sign-in is a separate Firebase connection.
 - Profile and receipt metadata are encrypted locally. Selected documents remain subject to Android file permissions and the original file's storage.
 - OTPs, CAPTCHA, login, payments, and final confirmations remain manual; the app does not bypass portal security.

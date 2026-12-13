@@ -26,7 +26,12 @@ async function databaseToken(env) {
 const json = (value,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
 const pack = obj=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,{stringValue:String(v)}]));
 const unpack = doc=>Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue]));
-const base64url = bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+function encode64(bytes){
+  let binary="";
+  for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+}
+const base64url = bytes=>encode64(bytes).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 
 export default {
   async fetch(req,env) {
@@ -58,8 +63,10 @@ export default {
       if (!b || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(b.request_id) ||
           typeof b.transcript!=="string" || !b.transcript.trim() || b.transcript.length>4000 ||
           !languages.has(b.language) || !categories.has(b.category)) return json({error:"invalid"},400);
-      if (!["Bengaluru","Bangalore"].includes(b.city) || !Number.isFinite(b.latitude) || !Number.isFinite(b.longitude) ||
-          b.latitude<12.73 || b.latitude>13.24 || b.longitude<77.35 || b.longitude>77.86) return json({error:"outside"},422);
+      const photos=b.photos ?? [];
+      if (!Array.isArray(photos) || photos.length > 3 || photos.some(photo =>
+          typeof photo !== "string" || photo.length > 320000 || photo.length % 4 ||
+          !photo.startsWith("/9j/") || !/^[A-Za-z0-9+/]+={0,2}$/.test(photo))) return json({error:"invalid_photos"},400);
       const gmail=req.headers.get("X-Gmail-Authorization");
       if (!gmail?.startsWith("Bearer ")) return json({error:"gmail_permission"},403);
       const gmailIdentity=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{
@@ -72,7 +79,7 @@ export default {
       const ticket="JV-"+new Date().toISOString().slice(2,10).replaceAll("-","")+"-"+
         b.request_id.replaceAll("-","").slice(0,16).toUpperCase();
       const record={ticket_id:ticket,transcript:b.transcript.trim(),language:b.language,category:b.category,
-        place:typeof b.place==="string"?b.place.slice(0,300):b.city,latitude:b.latitude,longitude:b.longitude,
+        place:typeof b.place==="string"?b.place.slice(0,300):"",photo_count:photos.length,
         recipient,authority:"BBMP Head Office, Bengaluru",created_at:new Date().toISOString(),status:"pending",official_reference:""};
       const created=await fetch(coll+"?documentId="+ticket,{method:"POST",headers,body:JSON.stringify({fields:pack(record)})});
       if (created.status===409) {
@@ -81,18 +88,24 @@ export default {
         return json(unpack(await existing.json()));
       }
       if (!created.ok) throw Error("Save failed");
-      const raw = [
-        "To: "+recipient,"Subject: Bengaluru civic complaint | "+record.category+" | "+ticket,
-        "MIME-Version: 1.0",'Content-Type: text/plain; charset="UTF-8"',"Content-Transfer-Encoding: base64","",
-        btoa(Array.from(new TextEncoder().encode(["Dear Bengaluru civic team,","",record.transcript,"",
-          "Location: "+record.place,"https://maps.google.com/?q="+b.latitude+","+b.longitude,
-          "JanVoice reference: "+ticket,"Recorded: "+record.created_at,
-          "Please acknowledge this report and reply with the official reference."].join("\r\n")),x=>String.fromCharCode(x)).join("")).match(/.{1,76}/g).join("\r\n")
-      ].join("\r\n");
+      const boundary="janvoice-"+ticket;
+      const message=["Dear Bengaluru civic team,","",record.transcript,"",
+        ...(record.place ? ["Reported place: "+record.place] : []),
+        "JanVoice reference: "+ticket,"Recorded: "+record.created_at,
+        "Please acknowledge this report and reply with the official reference."].join("\r\n");
+      const wrap=value=>value.match(/.{1,76}/g).join("\r\n");
+      const raw=["To: "+recipient,"Subject: Bengaluru civic complaint | "+record.category+" | "+ticket,
+        "MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"',"","--"+boundary,
+        'Content-Type: text/plain; charset=UTF-8',"Content-Transfer-Encoding: base64","",
+        wrap(encode64(new TextEncoder().encode(message)))];
+      photos.forEach((photo,index)=>raw.push("--"+boundary,"Content-Type: image/jpeg",
+        'Content-Disposition: attachment; filename="photo-'+(index+1)+'.jpg"',
+        "Content-Transfer-Encoding: base64","",wrap(photo)));
+      raw.push("--"+boundary+"--","");
       try {
         const result=await fetch("https://gmail.googleapis.com/gmail/v1/users/"+encodeURIComponent(identity.email)+"/messages/send",{
           method:"POST",headers:{Authorization:gmail,"Content-Type":"application/json"},
-          body:JSON.stringify({raw:base64url(new TextEncoder().encode(raw))})
+          body:JSON.stringify({raw:base64url(new TextEncoder().encode(raw.join("\r\n")))})
         });
         record.status=result.ok && (await result.json()).id?"sent":result.status>=500?"unknown":"failed";
       } catch {record.status="unknown";}

@@ -106,7 +106,7 @@ function step(mode:string,message:string,primary="",fn=()=>{},second="",other=()
   if(read)say(message)
 }
 function picker(){
-  waitingForLogin=null;send("cancelLocation")
+  waitingForLogin=null;complaintPhotos=[]
   clearTimeout(screenTimer);clearTimeout(loadTimer)
   practice=-1;answers={};delete document.body.dataset.practice
   tools.clear()
@@ -133,12 +133,22 @@ function start(code:keyof typeof lines){
   text("reset",l[9]);showIntent()
 }
 function showIntent(){
-  waitingForLogin=null;send("cancelLocation")
+  waitingForLogin=null;complaintPhotos=[]
   const words=civicCopy[lang]
   step("intent",words.question,words.complaint,beginComplaint,words.service,()=>step("problem",c.ask))
 }
 let signedName="", waitingForLogin:(()=>void)|null=null
-let coordinates:{latitude:number,longitude:number,city:string,place:string}|null=null
+const photoLabels={
+  en:["Take photo","Choose photo","Remove","Photos","Couldn’t open the photo. Try again."],
+  te:["ఫోటో తీయండి","ఫోటో ఎంచుకోండి","తీసేయండి","ఫోటోలు","ఫోటో తెరవలేదు. మళ్లీ ట్రై చేయండి."],
+  kn:["ಫೋಟೋ ತೆಗೆಯಿರಿ","ಫೋಟೋ ಆಯ್ಕೆ ಮಾಡಿ","ತೆಗೆದುಹಾಕಿ","ಫೋಟೋಗಳು","ಫೋಟೋ ತೆರೆಯಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."],
+  hi:["फोटो लें","फोटो चुनें","हटाएँ","फोटो","फोटो नहीं खुली। फिर कोशिश करें।"],
+  mr:["फोटो काढा","फोटो निवडा","काढा","फोटो","फोटो उघडला नाही. पुन्हा प्रयत्न करा."],
+  gu:["ફોટો લો","ફોટો પસંદ કરો","દૂર કરો","ફોટા","ફોટો ખુલ્યો નથી. ફરી પ્રયાસ કરો."],
+  ta:["படம் எடுக்க","படம் தேர்வு","நீக்கு","படங்கள்","படம் திறக்கவில்லை. மீண்டும் முயலவும்."],
+  ml:["ഫോട്ടോ എടുക്കുക","ഫോട്ടോ തിരഞ്ഞെടുക്കുക","നീക്കുക","ഫോട്ടോകൾ","ഫോട്ടോ തുറന്നില്ല. വീണ്ടും ശ്രമിക്കുക."]
+}
+let complaintPhotos:string[]=[]
 let complaintKey="", nextPage=""
 function withAccount(action:()=>void){
   if(signedName){action();return}
@@ -146,7 +156,7 @@ function withAccount(action:()=>void){
   step("registryLogin",w.login,w.login,()=>{waitingForLogin=action;send("auth")},civicCopy[lang].back,showIntent)
 }
 function beginComplaint(seed=""){
-  selected="";context=[];answers={};region="";coordinates=null
+  selected="";context=[];answers={};region="";complaintPhotos=[]
   withAccount(()=>{
     if(seed){acceptComplaint(seed);return}
     step("civicIssue",civicCopy[lang].issueAsk,"",()=>{},civicCopy[lang].back,showIntent)
@@ -156,48 +166,50 @@ function acceptComplaint(input:string){
   civicIssue=input.trim()
   civicType=civicCategory(input)||"general_civic"
   complaintKey=crypto.randomUUID()
-  requestCivicLocation()
-}
-function requestCivicLocation(){
-  step("civicLocating",registryCopy(lang).locating,"",()=>{},civicCopy[lang].back,showIntent)
-  send("locate")
-}
-function locationRetry(message:string){
-  step("registryLocationError",message,registryCopy(lang).retry,requestCivicLocation,civicCopy[lang].back,showIntent)
+  reviewComplaint()
 }
 function reviewComplaint(){
   const w=registryCopy(lang)
-  step("civicConfirm",w.confirm+" "+civicIssue+" · "+coordinates?.place,w.send,submitComplaint,civicCopy[lang].back,()=>beginComplaint())
+  step("civicConfirm",civicIssue+" · BBMP, Bengaluru",w.send,submitComplaint,civicCopy[lang].back,()=>beginComplaint())
   text("heard","BBMP Head Office · comm@bbmp.gov.in")
+  const box=$("complaintsList"), words=photoLabels[lang]
+  const count=document.createElement("p")
+  count.textContent=words[3]+" · "+complaintPhotos.length+"/3"
+  box.append(count)
+  function button(label:string, handler:()=>void){
+    const button=document.createElement("button");button.textContent=label
+    button.onclick=handler;box.append(button)
+  }
+  complaintPhotos.forEach((photo,i)=>{
+    const preview=document.createElement("img")
+    preview.src="data:image/jpeg;base64,"+photo
+    preview.alt=words[3]+" "+(i+1);preview.width=100;box.append(preview)
+    button(words[2]+" "+(i+1),()=>{complaintPhotos.splice(i,1);reviewComplaint()})
+  })
+  if(complaintPhotos.length<3){
+    button(words[0],()=>send("complaintPhoto","camera",complaintKey))
+    button(words[1],()=>send("complaintPhoto","gallery",complaintKey))
+  }
 }
 function submitComplaint(){
-  if(!coordinates)return
+  if(phase!=="civicConfirm")return
   step("registrySending",registryCopy(lang).saving)
-  send("registrySend",JSON.stringify({...coordinates,request_id:complaintKey,transcript:civicIssue,category:civicType,language:lang}))
+  send("registrySend",JSON.stringify({photos:complaintPhotos,request_id:complaintKey,transcript:civicIssue,category:civicType,language:lang}))
 }
-type Receipt={ticket_id:string;transcript:string;authority:string;recipient:string;place:string;status:string;created_at:string}
+type Receipt={ticket_id:string;transcript:string;authority:string;recipient:string;place:string;status:string;created_at:string;photo_count?:string;official_reference?:string}
 function ticketText(row:Receipt){
   const w=registryCopy(lang)
   const status=row.status==="sent"?w.sent:row.status==="failed"?w.failed:w.unknown
-  const spoken:Record<string,[string,string]>={
-    en:["You said","Sent to BBMP Head Office, Bengaluru"],
-    kn:["ನೀವು ಹೇಳಿದ್ದು","BBMP ಬೆಂಗಳೂರು ಮುಖ್ಯ ಕಚೇರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ"],
-    te:["మీరు చెప్పింది","బెంగళూరులోని BBMP ప్రధాన కార్యాలయానికి పంపబడింది"],
-    hi:["आपने कहा","बेंगलुरु के BBMP मुख्यालय को भेजा गया"],
-    mr:["तुम्ही सांगितले","बंगळुरूतील BBMP मुख्यालयाला पाठवले"],
-    ta:["நீங்கள் கூறியது","பெங்களூரு BBMP தலைமை அலுவலகத்திற்கு அனுப்பப்பட்டது"],
-    ml:["നിങ്ങൾ പറഞ്ഞത്","ബെംഗളൂരുവിലെ BBMP ആസ്ഥാനത്തേക്ക് അയച്ചു"],
-    gu:["તમે કહ્યું","બેંગલુરુની BBMP મુખ્ય કચેરીને મોકલ્યું"]
-  }
-  const [said,to]=spoken[lang]
-  return w.ticket+" "+row.ticket_id+". "+said+": "+row.transcript+". "+to+" ("+row.recipient+"). "+status
+  return [w.ticket+" "+row.ticket_id,row.transcript,row.authority,row.recipient,status].join(". ")
+
 }
 function addReceipt(row:Receipt){
   const card=document.createElement("article")
   const heading=document.createElement("h3");heading.textContent=row.ticket_id;card.append(heading)
   const w=registryCopy(lang)
-  for(const line of [row.transcript,row.place,row.authority+" · "+row.recipient,
+  for(const line of [row.transcript,row.place,row.authority,row.recipient, row.official_reference, row.photo_count ? photoLabels[lang][3]+" · "+row.photo_count : "",
     new Date(row.created_at).toLocaleString(lang+"-IN"),row.status==="sent"?w.sent:row.status==="failed"?w.failed:w.unknown]){
+    if(!line)continue
     const p=document.createElement("p");p.textContent=line;card.append(p)
   }
   const speak=document.createElement("button");speak.textContent=c.replay
@@ -738,24 +750,18 @@ window.setInterval(()=>{
     case "account":account(JSON.parse(data));break
     case "authError":if(phase==="registryLogin")say(registryCopy(lang).login+" "+registryCopy(lang).retry);$("auth").removeAttribute("disabled");text("authError","Sign-in did not finish. Retry with Google Play services and an internet connection, or continue as a guest.");break
     case "position":position();break
-    case "locating":break
-    case "locationError":
-      if(phase==="civicLocating")locationRetry(registryCopy(lang).locating+" "+registryCopy(lang).retry)
+    case "complaintPhoto":{
+      const [draft,photo]=JSON.parse(data)
+      if(phase!=="civicConfirm" || draft!==complaintKey)break
+      if(photo && complaintPhotos.length<3){complaintPhotos.push(photo);reviewComplaint()}
+      else say(photoLabels[lang][4])
       break
-    case "location":{
-      if(phase!=="civicLocating")break
-      const p=JSON.parse(data)
-      if(!/^(bengaluru|bangalore)( city)?$/i.test(p.city)||!Number.isFinite(p.latitude)||!Number.isFinite(p.longitude)){
-        locationRetry(registryCopy(lang).outside);break
-      }
-      coordinates={latitude:p.latitude,longitude:p.longitude,city:"Bengaluru",place:p.address||p.city}
-      reviewComplaint();break
     }
     case "registryReceipt":{
       if(phase!=="registrySending")break
       const row=JSON.parse(data), w=registryCopy(lang)
       step("registryReceipt",ticketText(row),w.history,()=>myComplaints(),civicCopy[lang].back,showIntent)
-      addReceipt(row);break
+      complaintPhotos=[];addReceipt(row);break
     }
     case "registryList":{
       if(phase!=="registryHistory")break

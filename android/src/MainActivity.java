@@ -372,6 +372,7 @@ public final class MainActivity extends Activity {
                     case "cancelLocation":
                         locationGeneration++;locating=false;locationPermissionPending=false;stopLocationRequest();break;
                     case "registryList":if(portal==null)complaints.request(false,a);break;
+                    case "complaintPhoto":pickComplaintPhoto(a,b);break;
                     case "registrySend":if(portal==null)complaints.request(true,a);break;
                     case "phoneHint":phoneHint();break;
                     case "settings":
@@ -556,8 +557,68 @@ public final class MainActivity extends Activity {
                 event(watching?"watch":"screen",answer==null?"null":answer);
         });
     }
+    private File complaintCapture;
+    private String photoDraft;
+    private static final int COMPLAINT_PHOTO=81;
+
+    private void pickComplaintPhoto(String source,String draft){
+        if(photoDraft!=null || portal!=null)return;
+        photoDraft=draft;
+        try{
+            Intent intent;
+            if("camera".equals(source)){
+                File folder=new File(getCacheDir(),"scans");
+                folder.mkdirs();
+                complaintCapture=File.createTempFile("complaint",".jpg",folder);
+                Uri output=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".scan",complaintCapture);
+                intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                    .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,output)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            }else{
+                intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+            }
+            startActivityForResult(intent,COMPLAINT_PHOTO);
+        }catch(Exception e){
+            if(complaintCapture!=null)complaintCapture.delete();
+            complaintCapture=null;photoDraft=null;
+            event("complaintPhoto",new JSONArray().put(draft).put("").toString());
+        }
+    }
+
+    private void receiveComplaintPhoto(int result,Intent data){
+        File capture=complaintCapture;String draft=photoDraft;
+        complaintCapture=null;photoDraft=null;
+        if(result!=RESULT_OK || draft==null){if(capture!=null)capture.delete();return;}
+        files.execute(()->{
+            String encoded="";
+            android.graphics.Bitmap image=null;
+            try{
+                Uri uri=data==null?null:data.getData();
+                if(capture==null && (uri==null || !"content".equals(uri.getScheme())))throw new IOException();
+                android.graphics.ImageDecoder.Source source=capture!=null
+                    ?android.graphics.ImageDecoder.createSource(capture)
+                    :android.graphics.ImageDecoder.createSource(getContentResolver(),uri);
+                image=android.graphics.ImageDecoder.decodeBitmap(source,(decoder,info,src)->{
+                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                    double scale=Math.min(1.0,1024.0/Math.max(w,h));
+                    decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
+                    decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                for(int quality=80;quality>=20;quality-=15){
+                    bytes.reset();
+                    if(image.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,bytes) && bytes.size()<=240000){
+                        encoded=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);break;
+                    }
+                }
+            }catch(Exception ignored){}finally{if(image!=null)image.recycle();if(capture!=null)capture.delete();}
+            String resultData=new JSONArray().put(draft).put(encoded).toString();
+            ui.post(()->{if(!isDestroyed())event("complaintPhoto",resultData);});
+        });
+    }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==COMPLAINT_PHOTO){receiveComplaintPhoto(result,data);return;}
         if(code==76){complaints.result(result,data);return;}
         if(personal.result(code,result,data))return;
         if(code==75){

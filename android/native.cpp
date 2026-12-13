@@ -52,7 +52,18 @@ Java_org_janvoice_assist_MainActivity_decode(JNIEnv *env,jclass,jlong handle,jsh
         else if(lang=="gu")hint="હું ગુજરાતીમાં બોલું છું.";
         else if(lang=="en")hint="I am speaking English.";
         else return nullptr;
-        if(task=="state" && lang=="te")hint="రాష్ట్రం పేరు. తెలంగాణ, ఆంధ్రప్రదేశ్.";
+        // Short Telugu replies often mix English service names and Telugu words.
+        // Use transliteration cues only on service turns, never for complaint dictation.
+        if(lang=="te" && (task=="state" || task=="problem" || task=="name" || task=="middle" ||
+                         task=="setup" || task=="review" || task=="next")){
+            if(task=="state")hint="Telangana. Andhra Pradesh.";
+            else if(task=="problem")hint="Telugu speech in Latin script. PAN card, Aadhaar, driving licence.";
+            else if(task=="name" || task=="middle")hint="Indian name:";
+            else hint="Avunu. Kaadu. Sare.";
+            // 50 encoder frames/sec. Keep at least 2s of padding beyond the clip.
+            if(task!="problem" && task!="name" && n<=4*16000)p.audio_ctx=320;
+            else if(n<=10*16000)p.audio_ctx=640;
+        }
         if(task=="state" && lang=="en")hint="Indian states include Telangana, Andhra Pradesh, Maharashtra, Karnataka and Kerala.";
         p.initial_prompt=hint;
         p.max_tokens=task=="number"?80:std::min(180,32+n/800);

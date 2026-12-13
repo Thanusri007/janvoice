@@ -218,7 +218,16 @@ public final class MainActivity extends Activity {
                     }
                     if(model==0)throw new IllegalStateException("Whisper unavailable");
                     initializing=false;
-                    byte[] bytes=id==generation?decode(model,pcm,lang+":"+task):null;
+                    // Keep input, rendering and audio callbacks ahead of CPU-heavy inference.
+                    int tid=android.os.Process.myTid();
+                    int priority=android.os.Process.getThreadPriority(tid);
+                    byte[] bytes;
+                    try{
+                        if(lowMemoryDevice)android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                        bytes=id==generation?decode(model,pcm,lang+":"+task):null;
+                    } finally {
+                        if(lowMemoryDevice)android.os.Process.setThreadPriority(priority);
+                    }
                     if(bytes!=null)spoken=new String(bytes,StandardCharsets.UTF_8).trim();
                 }
             }catch(Exception|LinkageError failure){
@@ -605,7 +614,7 @@ public final class MainActivity extends Activity {
         JSONArray args=new JSONArray().put(action).put(service).put(state).put(url).put(key).put(value);
         // Idle pages need no full DOM inspection or callback to the assistant.
         if("watch".equals(action)){
-            if(!foreground||covered)return;
+            if(!foreground||covered||busy||w.getVisibility()!=View.VISIBLE)return;
             int idleScanMs=lowMemoryDevice?16000:8000;
             w.evaluateJavascript("(()=>{const s=window.__janVoiceWatch;return !s||s.dirty||performance.now()-s.last>="+idleScanMs+"})()",dirty->{
                 if("true".equals(dirty)&&w==portal&&current==page&&request==inspection&&url.equals(w.getUrl())&&foreground&&!covered)

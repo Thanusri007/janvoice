@@ -39,11 +39,15 @@ async function run(){
  await say("అవును")
  await say("రవి");phase("review")
  await say("1.5.10.10.10.10.10.10.");phase("field")
- for(const word of ["అవును","yes","no","కాదు","next"]){await say(word);phase("field")}
+ for(const word of ["అవును","yes","no","కాదు","next","My name is not"]){await say(word);phase("field")}
+ for(const answer of ["Napeiro Kumar","Napeer Kumar","K-U-M-A-R"]){
+   await say(answer);phase("review");assert.equal($("heard").textContent,"KUMAR")
+   await say("కాదు");phase("field")
+ }
  await say("Na peeru ravi.");phase("review");assert.equal($("heard").textContent,"RAVI")
  await say("కాదు");phase("field")
  for(const word of ["రవి","అవును"])await say(word)
- for(const phrase of ["నాకు మధ్య పేరు లేదు","మధ్యపేరు లేదు","నాకు మిడిల్ నేమ్ లేదండి","లేదు","naaku middle name ledhu","I don't have my middle name","no middle name","దాటవేయండి","NAKUMADI PERULEEDU.","NAKU MIDIN EIMLE.","Ledo."]){
+ for(const phrase of ["నాకు మధ్య పేరు లేదు","మధ్యపేరు లేదు","నాకు మిడిల్ నేమ్ లేదండి","లేదు","naaku middle name ledhu","I don't have my middle name","no middle name","దాటవేయండి","NAKUMADI PERULEEDU.","NAKU MIDIN EIMLE.","Ledo.","Nako Madhya Péru Leado","Naku ma di peru le du","Naku magye peeru ledo","NAKO MADDIAPE RULEDU","NAKO MADYA PERULIDU"]){
    assert.match($("prompt").textContent,/middle name/i)
    await say(phrase);phase("field")
    assert.match($("prompt").textContent,/last name/i,phrase)

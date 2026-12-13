@@ -50,6 +50,17 @@ async function run(){
     w.close()
   }
 
+  // Regression cases captured from separate Telugu audio clips through Whisper.
+  for(const utterance of ["Naku kutta paan cardu applai chayali.","Naaku, kothapam cardu appli chiya li.","Naakuku kattapang cardu, appliceya ali."]){
+    const {w,calls}=await create("te")
+    try{
+      w.document.getElementById("skip").click()
+      w.receive("result",utterance);await sleep(25)
+      assert.equal(w.document.body.dataset.phase,"state",utterance)
+      w.receive("result","TELAN GANN");await sleep(25)
+      assert.ok(calls.some(([name,id,state])=>name==="open"&&id==="new"&&state==="Telangana"),utterance)
+    }finally{w.close()}
+  }
   for(const [choice,expectedState] of [["Telangana","Telangana"],["Andhra Pradesh","Andhra Pradesh"],["Telangāna","Telangana"],["तेलंगाना","Telangana"],["తెలంగాన","Telangana"],["Telengana","Telangana"]]){
     const {w,calls}=await create("te")
     w.receive("result","కొత్త పాన్");await sleep(20)

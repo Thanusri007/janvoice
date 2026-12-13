@@ -11,7 +11,9 @@ const shortAnswer=new RegExp("^"+owner+none+"$")
 export function middleNameIntent(text:string):"absent"|"short"|"other" {
   const words=text.normalize("NFC").toLowerCase()
     .replace(/['’\u200c\u200d]/g,"").replace(/[.,!?।:;“”"\s-]+/g," ").trim()
-  const s=words.replace(/ /g,"")
+  const s=words.replace(/ /g,"").replace(/\p{Script=Latin}+/gu,w=>w.normalize("NFD").replace(/\p{M}/gu,""))
+  // Keep short, ambiguous negatives out of this phonetic match.
+  if(/^(?:naa?k[uo])?(?:mad+h?[iy]a|magye|madh?i)pe+r[uo]l[ei]+a?dh?[uo]$/.test(s))return "absent"
   const normalized=(v:string)=>v.normalize("NFC").toLowerCase().replace(/[\s.,!?।]+/g,"")
   for(const l of Object.values(languageSupport)){
     if(normalized(words)===normalized(l.absent))return "absent"

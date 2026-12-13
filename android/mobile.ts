@@ -50,6 +50,12 @@ function localizedState(name:string){
 }
 let apply:()=>void=()=>{}, alternate:()=>void=()=>{}
 const editing=()=>["intent","problem","state","field","review","setup","next","civicIssue","civicConfirm"].includes(phase)
+function speechTask(){
+  if(phase!=="field")return phase
+  if(numeric(key))return "number"
+  if(key==="middle")return "middle"
+  return ["first","last","full"].includes(key)?"name":phase
+}
 function position(){
   if($("portal").hidden)return
   const {left,top,width,height}=$("viewport").getBoundingClientRect()
@@ -305,7 +311,8 @@ function identify(input:string){
   const heard=input
   if(lang==="te"){
     // Normalize joined words from romanized Telugu without changing names or form values.
-    input=input.replace(/\b[kc][ou]t+h?a\s*paa?n\b/ig,"కొత్త పాన్")
+    input=input.replace(/(?:^|\s)(?:naa?ku(?:ku)?\s*)?[kc][aou]t+h?a\s*pa+[nm]g?(?=\s*[ck]a+r[dt])/ig," కొత్త పాన్ ")
+      .replace(/\b[kc][ou]t+h?a\s*paa?n\b/ig,"కొత్త పాన్")
       .replace(/\bpaa?n\s*k(?:aa?|a)r?[dt]u?\b/ig,"పాన్ కార్డు")
       .replace(/\b[kc][ou]t+h?(?:a|ha|ta|thi|[au -]?dh?(?:i|ee))\b/ig,"కొత్త")
       .replace(/\b(?:na|naa|ee)[ -]?pan\b/ig,"పాన్")
@@ -374,7 +381,7 @@ function chooseState(question:string,heard:string){
 const clean=(s:string)=>s.normalize().toLowerCase().replace(/[\s.,!?।\u200c\u200d-]/g,"")
 function stateOf(s:string){
   const value=clean(s.replace(/\p{Script=Latin}+/gu,w=>w.normalize("NFD").replace(/\p{M}/gu,"")))
-    .replace(/th?[ei]l+[aei]+n+[gk]h?[a]+n+[a]+|telengana|telangan$|తెల[ం౦]గ[ా]?న[ా]?|తెల[ం౦]గణ[ా]?|తెలంగాణా|तेलंगाना|तेलंगणा/g,"telangana")
+    .replace(/th?[ei]l+[aei]+n+[gk]h?[a]+n+[a]+|telengana|telangann?$|తెల[ం౦]గ[ా]?న[ా]?|తెల[ం౦]గణ[ా]?|తెలంగాణా|तेलंगाना|तेलंगणा/g,"telangana")
     .replace(/a+ndh?ra+prad[eai]+sh/g,"andhrapradesh")
   const aliases={தமிழ்நாடு:"Tamil Nadu",ಕರ್ನಾಟಕ:"Karnataka",കേരളം:"Kerala",ગુજરાત:"Gujarat",ಆಂಧ್ರಪ್ರದೇಶ:"Andhra Pradesh","ஆந்திரப் பிரதேசம்":"Andhra Pradesh",तेलंगाना:"Telangana",महाराष्ट्र:"Maharashtra",மகாராஷ்டிரா:"Maharashtra",ಮಹಾರಾಷ್ಟ್ರ:"Maharashtra",മഹാരാഷ്ട്ര:"Maharashtra",મહારાષ્ટ્ર:"Maharashtra",ap:"Andhra Pradesh",ts:"Telangana",tg:"Telangana",up:"Uttar Pradesh",mp:"Madhya Pradesh",ఆంధ్ర:"Andhra Pradesh",తెలంగాన:"Telangana",తెలంగాణా:"Telangana",orissa:"Odisha"}
   if(Object.prototype.hasOwnProperty.call(aliases,value))return aliases[value]
@@ -629,8 +636,8 @@ async function response(transcript:string){
     if(phase==="problem")input=input.replace(/(?:\uFFFD|(.{2,10})\1{3,}).*$/u,"").trim()
     else if(input.includes("\uFFFD")||(!numberTurn&&/(.{2,10})\1{4,}/u.test(input)&&!(/^[0-9౦-౯\s]+$/.test(input)||/^(సున్నా\s*)+$/.test(input))))return retry()
     if(key==="middle"&&/^(?:da[dt]a|daata)\s*ve[yeia]+ndi$/i.test(input))input="దాటవేయండి"
-    if(/^(avunu|aunu|awunu|sare)$/i.test(input))input="అవును"
-    if(/^(kaadu|kadu)$/i.test(input))input="కాదు"
+    if(/^(avunu|aunu|awunu|sare)$/i.test(input)||(["setup","review","next"].includes(phase)&&/^(aonu|avonu|sari)$/i.test(input)))input="అవును"
+    if(/^(kaadu|kadu)$/i.test(input)||(["setup","review","next"].includes(phase)&&/^[kc]a+do{1,2}$|^cadu$/i.test(input)))input="కాదు"
     if(!["problem","intent","civicIssue","civicConfirm"].includes(phase)&&/[\u0900-\u0bff\u0c80-\u0dff\u3040-\u30ff\u4e00-\u9fff]/.test(input))return retry()
   }
   const cmd=voiceCommand(input)
@@ -691,7 +698,10 @@ async function response(transcript:string){
   if(input===c.skip||/^(skip|దాటవేయండి)$/i.test(input))return command("skip",key)
   const id=revision
   const name=["first","last","middle","full"].includes(key)
-  if(name&&lang==="te")input=input.replace(/^naa?[\s-]+(?:inti[\s-]+)?p(?:e+|ē|è)ru[\s-]+/i,"").replace(/^["“](.+)["”]$/,"$1")
+  if(name&&lang==="te")input=input.replace(/^naa?[\s-]*(?:inti[\s-]+)?p(?:e+i?|ē|è|ie)r[uo]?[\s-]+/i,"").replace(/^["“](.+)["”]$/,"$1")
+  if(name&&/^(?:my (?:middle )?name is )?(?:not|none|null|no name)$/i.test(input))return retry()
+  const spelled=name&&/^(?:[a-z][., -]+){2,}[a-z]$/i.test(input)
+  if(spelled)input=input.replace(/[., -]+/g,"")
   const raw=name?input.replace(/^(?:my (?:first |last |full )?name is|i am|నా (?:పూర్తి |ఇంటి )?పేరు|मेरा नाम|माझे नाव|माझं नाव|என் பெயர்|ನನ್ನ ಹೆಸರು|എന്റെ പേര്|મારું નામ)\s+/i,"").replace(/\s+(?:है|आहे)$/,"")
     :["address","area"].includes(key)?input:spokenDigits(input)
   let v:string
@@ -809,7 +819,7 @@ $("mic").onclick=()=>{
   if(phase==="manual"){inspect();return}
   if(!editing()||thinking||paused||tools.open())return
   if(listening){send("stop");return}
-  thinking=true;refresh();send("mic",lang,phase==="field"&&numeric(key)?"number":phase)
+  thinking=true;refresh();send("mic",lang,speechTask())
 }
 $("fix").onclick=()=>send(denied?"settings":"ttsSettings")
 $("rescan").onclick=inspect
@@ -878,7 +888,7 @@ window.setInterval(()=>{
     }
     case "ready":model=data==="voice";setTimeout(picker,Math.max(0,1150-performance.now()));break
     case "noVoice":noVoice=true;refresh();break
-    case "permission":if(editing())send("mic",lang,phase==="field"&&numeric(key)?"number":phase);break
+    case "permission":if(editing())send("mic",lang,speechTask());break
     case "back":end();break
     case "listening":thinking=false;listening=true;denied=false;refresh();break
     case "decoding":listening=false;thinking=true;refresh();break

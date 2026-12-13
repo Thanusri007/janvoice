@@ -28,8 +28,8 @@ def run(*args, **kw):
 sys.path.insert(0, str(ROOT / "backend"))
 from app.agent.portals import SERVICES
 from app.agent.portals import Service
-SERVICES["epan"]=Service("Get e-PAN","ఈ పాన్ డౌన్‌లోడ్","https://onlineservices.proteantech.in/paam/requestAndDownloadEPAN.html","For a PAN last processed through Protean. Select PAN or acknowledgment number. Check any fees before continuing.","మీ చివరి దరఖాస్తును ప్రోటీన్ ప్రాసెస్ చేసి ఉంటే పాన్ లేదా రసీదు సంఖ్య ఎంచుకోండి. రుసుము ఉంటే సరిచూడండి.")
-SERVICES["trackPan"]=Service("Track PAN","పాన్ స్థితి","https://tin.tin.proteantech.in/pantan/StatusTrack.html?language=en","Select PAN, enter the 15-digit acknowledgment and verify directly on the portal.","పాన్ ఎంచుకుని, రసీదులోని పదిహేను అంకెలు నమోదు చేసి స్థితిని చూడండి.")
+SERVICES["epan"]=Service("Get e-PAN","e-PAN download","https://onlineservices.proteantech.in/paam/requestAndDownloadEPAN.html","For a PAN last processed through Protean. Select PAN or acknowledgment number. Check any fees before continuing.","మీ PAN application Protean ద్వారా process అయితే, e-PAN download చేయొచ్చు. PAN లేదా acknowledgement number ఎంచుకోండి. Fee ఉంటే check చేయండి.")
+SERVICES["trackPan"]=Service("Track PAN","PAN status","https://tin.tin.proteantech.in/pantan/StatusTrack.html?language=en","Select PAN, enter the 15-digit acknowledgment and verify directly on the portal.","PAN ఎంచుకుని, receipt లోని 15-digit acknowledgement number enter చేసి status చూడండి.")
 import build_native
 names = {}
 for lang in ["en","te","hi","ta","mr","kn","gu","ml"]:

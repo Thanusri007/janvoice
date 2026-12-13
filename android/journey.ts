@@ -1,15 +1,15 @@
 export const practiceSteps=[
- ["intro","Practice only. Use invented details. Say yes to start a first PAN application.","ఇది సాధన మాత్రమే. ఊహించిన వివరాలు వాడండి. కొత్త పాన్ దరఖాస్తు సాధన కోసం అవును అనండి."],
+ ["intro","Practice only. Use invented details. Say yes to start a first PAN application.","ఇది practice మాత్రమే. నిజమైన details వాడొద్దు. PAN apply practice మొదలుపెట్టడానికి ‘అవును’ అనండి."],
  ["first"],["middle"],["last"],["dob"],["email"],["mobile"],
- ["verify","On the portal, complete CAPTCHA yourself. Tap Continue to practise moving on without a code.","అసలు పేజీలో క్యాప్చాను మీరే పూర్తి చేయాలి. ఇక్కడ కోడ్ అవసరం లేదు. కొనసాగించండి నొక్కండి."],
- ["token","Save the temporary token from Protean. It lets you resume the application later.","ప్రోటీన్ ఇచ్చే తాత్కాలిక టోకెన్ భద్రపరచండి. తర్వాత దరఖాస్తు కొనసాగించవచ్చు."],
- ["identity","Review your legal name and birth date against your documents. Never speak an OTP.","పత్రాలతో పేరు, పుట్టిన తేదీ సరిపోల్చండి. ఓటీపీ చెప్పకండి."],
+ ["verify","On the portal, complete CAPTCHA yourself. Tap Continue to practise moving on without a code.","Official page లో CAPTCHA మీరే పూర్తి చేయాలి. ఇది practice కాబట్టి ఇక్కడ code అవసరం లేదు. Continue నొక్కండి."],
+ ["token","Save the temporary token from Protean. It lets you resume the application later.","Protean ఇచ్చే temporary token save చేసుకోండి. తర్వాత application మళ్లీ continue చేయొచ్చు."],
+ ["identity","Review your legal name and birth date against your documents. Never speak an OTP.","మీ documents లో ఉన్న పేరుతో, date of birth తో సరిచూడండి. OTP ఎప్పుడూ voice లో చెప్పొద్దు."],
  ["address"],["area"],["postcode"],
- ["officer","Check your assessing officer details on the official site.","అసలు పేజీలో మీ పన్ను అధికారి వివరాలు సరిచూడండి."],
- ["proof","Choose the required identity and address proofs. No document is collected here.","అవసరమైన గుర్తింపు, చిరునామా పత్రాలు ఎంచుకోండి. ఇక్కడ పత్రాలు తీసుకోము."],
- ["preview","Review your answers. In a real application check the entire form before submitting.","మీ సమాధానాలు సరిచూడండి. నిజమైన దరఖాస్తులో పూర్తి ఫారం పరిశీలించాలి."],
- ["payment","Check the fee and verify your identity privately. No payment is made here.","రుసుము సరిచూసి మీరే ధృవీకరించండి. ఇక్కడ చెల్లింపు లేదు."],
- ["done","Practice complete. Nothing was submitted. On the real site, save the acknowledgment for tracking.","సాధన పూర్తయింది. దరఖాస్తు పంపలేదు. అసలు పేజీలో రసీదు భద్రపరచండి."]
+ ["officer","Check your assessing officer details on the official site.","Official page లో Assessing Officer details సరిచూడండి."],
+ ["proof","Choose the required identity and address proofs. No document is collected here.","అడిగిన ID proof, address proof ఎంచుకోండి. మీ documents ని ఇక్కడ upload చేయడం లేదు."],
+ ["preview","Review your answers. In a real application check the entire form before submitting.","మీ answers మళ్లీ check చేయండి. నిజమైన application లో మొత్తం form చూసిన తర్వాతే submit చేయండి."],
+ ["payment","Check the fee and verify your identity privately. No payment is made here.","Fee ఎంత ఉందో check చేసి, identity verification మీరే చేయండి. ఇది practice కాబట్టి ఇక్కడ payment జరగదు."],
+ ["done","Practice complete. Nothing was submitted. On the real site, save the acknowledgment for tracking.","Practice అయిపోయింది. ఏ application submit చేయలేదు. Official page లో acknowledgement వస్తే tracking కోసం save చేసుకోండి."]
 ]
 const commands=[
  ["repeat","repeat|say again|మళ్లీ వినాలి|మళ్ళీ చెప్పు|మళ్లీ చెప్పు|మళ్ళీ చెప్పండి|మళ్లీ చెప్పండి|दोहराएं|फिर से बोलो|पुन्हा सांगा|மீண்டும் சொல்லுங்கள்|ಮತ್ತೆ ಹೇಳಿ|വീണ്ടും പറയൂ|ફરી કહો"],

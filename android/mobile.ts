@@ -295,15 +295,15 @@ function identify(input:string){
   }
   if(!matches.length || !Object.hasOwnProperty.call(services,matches[0])){
     if(lang==="te"){
-      step("problem","వినిపించలేదు. ఆధార్ డౌన్‌లోడ్, కొత్త పాన్ లేదా పాన్ డౌన్‌లోడ్ అని చెప్పండి. వేరే సేవ కావాలంటే దాని పేరు చెప్పండి.",
-        "ఆధార్ డౌన్‌లోడ్",()=>identify("ఆధార్ డౌన్‌లోడ్"),"పాన్ కార్డు",()=>step("problem","కొత్త పాన్ కావాలా లేదా ఈ పాన్ డౌన్‌లోడ్ కావాలా?",
-          "కొత్త పాన్",()=>identify("కొత్త పాన్"),"ఈ పాన్ డౌన్‌లోడ్",()=>identify("పాన్ డౌన్‌లోడ్")))
+      step("problem","మళ్లీ చెప్పండి. ఉదాహరణకి Aadhaar download, కొత్త PAN apply, లేదా PAN download. వేరే service అయితే దాని పేరు చెప్పండి.",
+        "Aadhaar download",()=>identify("Aadhaar download"),"PAN card",()=>step("problem","కొత్త PAN apply చేయాలా, లేక PAN download చేయాలా?",
+          "కొత్త PAN",()=>identify("కొత్త PAN"),"PAN download",()=>identify("PAN download")))
     }else {step("problem",l[5]);text("heard",input)}
     return
   }
   context=matches
-  if(matches.includes("new")&&matches.length>1)step("problem",lang==="te"?"పాన్ గురించి అడుగుతున్నారు. మొదటిసారి దరఖాస్తు చేయాలా, డౌన్‌లోడ్ చేయాలా, మరో కార్డు కావాలా లేదా సవరణ చేయాలా?":l[7])
-  else if(matches.length===5&&matches.includes("pvc"))step("problem",lang==="te"?"ఆధార్ గురించి అడుగుతున్నారు. మొదటిసారి నమోదు చేసుకోవాలా, డౌన్‌లోడ్ చేయాలా లేదా వివరాలు మార్చాలా?":l[8])
+  if(matches.includes("new")&&matches.length>1)step("problem",lang==="te"?"PAN గురించి అడుగుతున్నారు. First time apply చేయాలా, download చేయాలా, reprint కావాలా, లేక details మార్చాలా?":l[7])
+  else if(matches.length===5&&matches.includes("pvc"))step("problem",lang==="te"?"Aadhaar గురించి అడుగుతున్నారు. Enroll చేయాలా, download చేయాలా, update చేయాలా, లేక PVC card కావాలా?":l[8])
   else {
     const intro=lang==="te"&&matches.length===1?services[matches[0]].te+". ":""
     chooseState(intro+l[0],heard)
@@ -313,7 +313,7 @@ function identify(input:string){
 const languageState:Partial<Record<keyof typeof lines,string>>={kn:"Karnataka",ta:"Tamil Nadu",ml:"Kerala",gu:"Gujarat",mr:"Maharashtra"}
 const stateAnnouncement:Record<keyof typeof lines,string>={
  en:"Based on your language, the selected state is {state}.",
- te:"మీరు {state} రాష్ట్రాన్ని ఎంచుకున్నారు.",
+  te:"మీరు {state} ని select చేశారు.",
  hi:"आपकी भाषा के अनुसार {state} चुना गया है।",
  ta:"உங்கள் மொழியின் அடிப்படையில் {state} தேர்ந்தெடுக்கப்பட்டது.",
  mr:"तुमच्या भाषेनुसार {state} निवडले आहे.",
@@ -323,8 +323,8 @@ const stateAnnouncement:Record<keyof typeof lines,string>={
 }
 function chooseState(question:string,heard:string){
  if(lang==="te"){
-  const ask=question.replace(l[0],"మీరు తెలంగాణలోనా లేదా ఆంధ్రప్రదేశ్‌లోనా?")
-  step("state",ask,"తెలంగాణ",()=>openPortal("Telangana"),"ఆంధ్రప్రదేశ్",()=>openPortal("Andhra Pradesh"))
+   const ask=question.replace(l[0],"మీరు Telangana లో ఉంటారా, Andhra Pradesh లోనా?")
+   step("state",ask,"Telangana",()=>openPortal("Telangana"),"Andhra Pradesh",()=>openPortal("Andhra Pradesh"))
   text("heard",heard);return
  }
  const automatic=languageState[lang]
@@ -370,7 +370,7 @@ function unavailable(){
   clearTimeout(loadTimer)
   routeAnnouncement="";show("portal",false);send("hidePortal");
   const uidai=lang==="te"&&selected==="download"
-  step("error",uidai?"ఆధార్ డౌన్‌లోడ్ అని అర్థమైంది. మై ఆధార్ పేజీ తెరుచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా బ్రౌజర్‌లో తెరవండి.":c.blocked,registryCopy(lang).retry,launch,c.show,()=>send("external"))
+  step("error",uidai?"Aadhaar download అర్థమైంది, కానీ myAadhaar page open కాలేదు. మళ్లీ try చేయండి లేదా browser లో తెరవండి.":c.blocked,registryCopy(lang).retry,launch,c.show,()=>send("external"))
 }
 function inspect(){if(practice>=0)practiceScreen();else send("inspect")}
 function command(action:string,k="",v=""){
@@ -470,24 +470,24 @@ function screen(r:any){
   if(r?.stage==="next"){step("next",c.next+"?",c.next,()=>command("next"),c.read,inspect);return}
   if(["field","invalid"].includes(r?.stage)&&Object.prototype.hasOwnProperty.call(fields,r.key)){
     key=r.key;pending=""
-    const question=key==="aadhaar" && lang==="te"?"ఆధార్ నంబరు కావాలి. పేజీలో మీరే నమోదు చేయవచ్చు లేదా పన్నెండు అంకెలు విడిగా చెప్పండి. ఓటీపీ చెప్పకండి.":c.question(key).replace(/ లేదా టైపు చేయండి\.| లేదా టైప్ చేయండి\./g,"")
+    const question=key==="aadhaar" && lang==="te"?"Aadhaar number కావాలి. Official page లో మీరే enter చేయొచ్చు, లేదా 12 digits ఒక్కొక్కటిగా చెప్పండి. OTP మాత్రం చెప్పొద్దు.":c.question(key).replace(/ లేదా టైపు చేయండి\.| లేదా టైప్ చేయండి\./g,"")
     const requiredMiddle=key==="middle"&&r.required
-    const ask=requiredMiddle?(lang==="te"?"ఈ ఫారంలో మధ్య పేరు తప్పనిసరి. పేజీలో వివరాలు సరిచూడండి.":lang==="en"?"This form requires a middle name. Check the field on the page.":c.label(key)):question
-    const dateHint="పుట్టిన తేదీ చెప్పండి. రోజు, నెల, సంవత్సరం కలిపి ఎనిమిది అంకెలు చెప్పండి. ఒక్కో అంకెకు మైక్ మళ్లీ నొక్కవచ్చు."
+    const ask=requiredMiddle?(lang==="te"?"ఈ form లో middle name required గా ఉంది. Official page లో ఆ field check చేయండి.":lang==="en"?"This form requires a middle name. Check the field on the page.":c.label(key)):question
+    const dateHint="మీ date of birth చెప్పండి: day, month, year వరుసగా. Digits ఒక్కొక్కటిగా చెప్పండి. అవసరమైతే ప్రతి digit తర్వాత mic మళ్లీ నొక్కండి."
     const usePhone={en:"Use my SIM number",te:"నా సిమ్ నంబర్ వాడండి",hi:"मेरे SIM का नंबर लें",mr:"माझा SIM नंबर वापरा",ta:"என் SIM எண்ணைப் பயன்படுத்து",kn:"ನನ್ನ SIM ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಿ",ml:"എന്റെ SIM നമ്പർ ഉപയോഗിക്കുക",gu:"મારો SIM નંબર વાપરો"}
     step("field",(r.stage==="invalid"?c.invalid+" ":"")+(key==="dob"&&lang==="te"?dateHint:ask),key==="mobile"?usePhone[lang]:c.read,key==="mobile"?()=>send("phoneHint"):inspect,requiredMiddle?"":c.skip,()=>command("skip",key))
     return
   }
-  const cookies={te:"కుకీల గురించి అడుగుతోంది. పేజీ పెద్దగా చూడటానికి ⛶ నొక్కండి. మీకు నచ్చిన ఎంపికను నొక్కండి.",en:"Choose your cookie preferences on the page. Tap ⛶ for a larger view.",hi:"पेज बड़ा करने के लिए ⛶ दबाएँ और कुकी विकल्प चुनें।",mr:"पान मोठे करण्यासाठी ⛶ दाबा आणि कुकी पर्याय निवडा.",kn:"ಪುಟ ದೊಡ್ಡದಾಗಿಸಲು ⛶ ಒತ್ತಿ ಮತ್ತು ಕುಕೀ ಆಯ್ಕೆ ಮಾಡಿ.",ta:"பக்கத்தை பெரிதாக்க ⛶ அழுத்தி குக்கிகளைத் தேர்வு செய்யவும்.",ml:"പേജ് വലുതാക്കാൻ ⛶ അമർത്തി കുക്കികൾ തിരഞ്ഞെടുക്കുക.",gu:"પાનું મોટું કરવા ⛶ દબાવો અને કુકી પસંદ કરો."}
-  const instruction={cookies:cookies[lang],otp:l[1],captcha:lang==="te"?"పేజీలో క్యాప్చాను మీరే పూర్తి చేయండి. తర్వాత పేజీ చదవండి నొక్కండి.":l[2],login:l[3],mobileLogin:g.mobileLogin,choice:g.choice,consent:g.consent,payment:g.payment}[r?.stage]
+  const cookies={te:"ఈ page cookies గురించి అడుగుతోంది. ⛶ నొక్కితే పెద్దగా కనిపిస్తుంది. మీకు సరిపోయే option ఎంచుకోండి.",en:"Choose your cookie preferences on the page. Tap ⛶ for a larger view.",hi:"पेज बड़ा करने के लिए ⛶ दबाएँ और कुकी विकल्प चुनें।",mr:"पान मोठे करण्यासाठी ⛶ दाबा आणि कुकी पर्याय निवडा.",kn:"ಪುಟ ದೊಡ್ಡದಾಗಿಸಲು ⛶ ಒತ್ತಿ ಮತ್ತು ಕುಕೀ ಆಯ್ಕೆ ಮಾಡಿ.",ta:"பக்கத்தை பெரிதாக்க ⛶ அழுத்தி குக்கிகளைத் தேர்வு செய்யவும்.",ml:"പേജ് വലുതാക്കാൻ ⛶ അമർത്തി കുക്കികൾ തിരഞ്ഞെടുക്കുക.",gu:"પાનું મોટું કરવા ⛶ દબાવો અને કુકી પસંદ કરો."}
+  const instruction={cookies:cookies[lang],otp:l[1],captcha:lang==="te"?"ఈ CAPTCHA ని page లో మీరే complete చేసి, తర్వాత ‘Read page’ నొక్కండి.":l[2],login:l[3],mobileLogin:g.mobileLogin,choice:g.choice,consent:g.consent,payment:g.payment}[r?.stage]
   const help=lang==="te"?services[selected].note:lang==="en"?services[selected].help:""
-  const extra=lang==="te"?{upload:"పత్రం జత చేయాలి. పేజీలో ఫైల్ ఎంపికను నొక్కి, కావాల్సిన పత్రాన్ని ఎంచుకోండి.",token:"దరఖాస్తు టోకెన్ నంబరును అధికారిక పేజీలో మీరే నమోదు చేయండి.",officer:"పన్ను అధికారి కోడ్ అడుగుతోంది. పేజీలో మీకు వర్తించే ఎంపికను సరిచూడండి."}:lang==="en"?{upload:"Tap Choose file on the page and select the requested document.",token:"Enter your application token directly on the portal.",officer:"Check the assessing officer details on the page before choosing."}:{}
+  const extra=lang==="te"?{upload:"Document upload చేయాలి. Page లో Choose file నొక్కి, అడిగిన file ఎంచుకోండి.",token:"Application token number ని official page లో మీరే enter చేయండి.",officer:"Assessing Officer code అడుగుతోంది. Official page లో మీకు సరైన option check చేయండి."}:lang==="en"?{upload:"Tap Choose file on the page and select the requested document.",token:"Enter your application token directly on the portal.",officer:"Check the assessing officer details on the page before choosing."}:{}
   if(["trackPan","epan","download"].includes(selected)&&["choice","captcha","manual"].includes(r?.stage)&&help){
     step("manual",help+" "+(instruction||""),c.read,inspect,c.show,()=>send("external"));return
   }
   if(r?.stage==="validation"){step("manual",errors[lang],c.read,inspect);return}
   if(r?.stage==="preview"||r?.stage==="receipt"){
-    const label=r.stage==="preview"?(lang==="te"?"అన్ని వివరాలు చూసి మీరే సమర్పించండి.":"Check every detail before submitting yourself."):(lang==="te"?"రసీదు సంఖ్యను భద్రపరచండి.":"Keep the official acknowledgment number.")
+    const label=r.stage==="preview"?(lang==="te"?"అన్ని details check చేసి, చివర్లో మీరే Submit చేయండి.":"Check every detail before submitting yourself."):(lang==="te"?"Receipt/reference number save చేసుకోండి.":"Keep the official acknowledgment number.")
     step("manual",label,c.read,inspect);return
   }
   const civicFallback=selected.startsWith("civic-")?civicCopy[lang].unknown:""

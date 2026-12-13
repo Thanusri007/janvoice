@@ -28,7 +28,7 @@ This repository contains the native Android application, a responsive download w
 | Choose a familiar language | Eight language editions, localized prompts, and spoken responses where a device voice is available. |
 | See the actual portal | A separate Android WebView displays the website in a desktop-style, 16:9 viewing area. |
 | Fill supported fields by voice | Recognized field adapters connect spoken answers to the current field, with review and correction. |
-| Speak numbers and dates | Telugu handling supports incremental digits, month names, correction, and date validation. |
+| Speak numbers and dates | Supports incremental entry, correction, and date validation; spoken-number coverage varies by language. |
 | Skip an optional middle name | Understands supported phrases meaning no middle name, without skipping required fields. |
 | Confirm names and places | Review spelling and the intended state before continuing. |
 | Get accessible guidance | Large-text and slower-speech options, repeat/read-back help, recording feedback, and family-helper guidance. |
@@ -39,7 +39,7 @@ This repository contains the native Android application, a responsive download w
 
 ## The user journey
 
-A Telugu example: **“నాకు కొత్త పాన్ కార్డు కావాలి.”** — “I need a new PAN card.”
+Choose any supported language and describe the service you need—for example, applying for a new PAN card. The selected language should guide recognition and spoken instructions throughout the journey.
 
 ```mermaid
 flowchart TD
@@ -95,7 +95,6 @@ No paid generative AI API is required by the current Android voice path. Governm
 | App bundling | esbuild | Bundles the Android interface scripts. |
 | Native speech bridge | C++, JNI | Connects Android audio to whisper.cpp. |
 | Offline speech recognition | whisper.cpp, GGML base q5_1 | Quantized multilingual model bundled in the APK. |
-| Device recognition | Android SpeechRecognizer | Telugu on-device recognition when a compatible Telugu pack is installed. |
 | App speech output | Android TextToSpeech | Reads prompts using available device voices. |
 | Document reading | Google ML Kit Latin OCR | Recognizes printed Latin-script text for review. |
 | Authentication | Firebase Auth, Google Identity, Credential Manager | Optional Google sign-in, separate from government portal login. |
@@ -123,9 +122,8 @@ Exact versions are recorded in [package-lock.json](frontend/package-lock.json), 
 | Runtime | Model or engine | Deployment |
 | :--- | :--- | :--- |
 | Android offline STT | Whisper **base q5_1** through whisper.cpp | Runs on the phone; bundled model. |
-| Android Telugu alternative | Installed on-device `te-IN` recognizer | Compatible Android devices with the language pack. |
 | Desktop general STT | `Systran/faster-whisper-small`, CPU/int8 configuration | Local Python backend; separate download. |
-| Desktop regional STT | sherpa-onnx IndicConformer for Telugu, Gujarati, Kannada, Malayalam | Local backend; separate model downloads. |
+| Desktop regional STT | sherpa-onnx IndicConformer regional models | Local backend; separate model downloads. |
 | Android TTS | Installed Android speech voices | Availability depends on the device. |
 | Desktop TTS | Piper language voices | Local backend; separate downloads. |
 
@@ -142,7 +140,7 @@ Exact versions are recorded in [package-lock.json](frontend/package-lock.json), 
 | Kannada | ಕನ್ನಡ | `kn` | ನಮಸ್ಕಾರ |
 | Marathi | मराठी | `mr` | नमस्कार |
 
-These are configured language editions, not a claim of equal recognition accuracy or complete localization on every portal. Names, accents, noise, and device performance affect results. Telugu has dedicated intent, number, date, and optional-field handling; recent QA also records speech failures.
+All eight languages are part of the product scope. Every language needs the same complete journey: recognizing the request, understanding the intended service, reading instructions aloud, entering details, correcting mistakes, and handling manual verification. Current coverage and validation are uneven; the existing tests do not establish complete support in every language. Names, accents, noise, installed voices, and device performance affect results.
 
 ## Service directory
 
@@ -260,7 +258,7 @@ janvoice/
 
 ## Verification and current limits
 
-[QA 1.4.4](android/QA-1.4.4.md) records **53 portal-fixture checks** and synthetic Telugu audio passed through native Whisper in an instrumented emulator build. The source includes journey, optional-middle-name, Telugu number, and date checks.
+[QA 1.4.4](android/QA-1.4.4.md) records **53 portal-fixture checks** and limited synthetic-audio checks in an instrumented emulator build. The source includes journey, optional-middle-name, number, and date checks. This evidence does not cover complete voice journeys in all eight languages.
 
 These checks do not establish a complete live PAN submission. Earlier practice fields were advanced with scripted responses; some audio samples were garbled or timed out. Authenticated pages, payments, issuance, and every listed website have not all been verified. Emulator performance does not establish smoothness on every phone.
 

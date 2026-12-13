@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     private volatile int generation;
     private int page;
     private volatile boolean recording;
-    private final TeluguSpeech telugu=new TeluguSpeech();
+    private final DeviceSpeech deviceSpeech=new DeviceSpeech();
 
     String asset(String file) throws IOException {
         try (InputStream stream=getAssets().open(file); ByteArrayOutputStream data=new ByteArrayOutputStream()) {
@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        telugu.init(this);
+        deviceSpeech.init(this);
         easy=getPreferences(MODE_PRIVATE).getBoolean("easy",false);
         try {
             services=new JSONObject(asset("services.json"));
@@ -154,7 +154,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void cancel(){
-        telugu.cancel();
+        deviceSpeech.cancel();
         generation++;
         recording=false;
         pendingPrompt=null;
@@ -169,7 +169,7 @@ public final class MainActivity extends Activity {
         }
         cancel();
         int id=generation;
-        if("te".equals(lang)&&telugu.start(value->{if(id==generation&&foreground)event("result",value);})){
+        if(deviceSpeech.start(lang,value->{if(id==generation&&foreground)event("result",value);})){
             event("listening","");return;
         }
         recording=busy=true;
@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
                 short[] pcm=capture(id);
                 if(pcm.length>0 && model!=0 && id==generation){
                     ui.post(()->{if(id==generation)event("decoding","");});
-                    byte[] bytes=decode(model,pcm,lang.equals("te")?lang+":"+task:lang);
+                    byte[] bytes=decode(model,pcm,lang+":"+task);
                     if(bytes!=null)spoken=new String(bytes,StandardCharsets.UTF_8).trim();
                 }
             }catch(Exception|LinkageError ignored){}
@@ -255,7 +255,7 @@ public final class MainActivity extends Activity {
                         });break;
                     case "auth":if(portal==null)account.toggle();break;
                     case "forget":if(portal==null)account.remove(a);break;
-                    case "language":language=a;break;
+                    case "language":cancel();language=a;deviceSpeech.prepare(a);break;
                     case "settings":
                         try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ignored){}
@@ -265,7 +265,7 @@ public final class MainActivity extends Activity {
                         break;
                     case "say":speak(a,b);break;
                     case "mic":mic(a,b);break;
-                    case "stop":recording=false;telugu.stop();break;
+                    case "stop":recording=false;deviceSpeech.stop();break;
                     case "silence":cancel();break;
                     case "open":open(a,b);break;
                     case "box":position(a);break;
@@ -440,7 +440,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){foreground=false;cancel();event("suspended","");super.onPause();}
     @Override public void onBackPressed(){event("back","");}
     @Override protected void onDestroy(){
-        telugu.destroy();
+        deviceSpeech.destroy();
         closePortal();
         network.unregisterNetworkCallback(online);personal.cleanup();files.shutdown();
         if(voice!=null)narration.execute(()->voice.shutdown());

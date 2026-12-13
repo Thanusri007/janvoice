@@ -7,37 +7,49 @@ import android.speech.*;
 import java.util.*;
 import java.util.function.Consumer;
 
-// Use only an installed, local te-IN voice model. Never invoke a cloud recognizer.
-final class TeluguSpeech implements RecognitionListener {
+// Use the selected installed offline language; Whisper remains the fallback.
+final class DeviceSpeech implements RecognitionListener {
     private final Handler main=new Handler(Looper.getMainLooper());
     private SpeechRecognizer engine;
     private boolean available;
+    private Activity host;
+    private String language="";
+    private int revision;
     private Consumer<String> done;
     private final Runnable timeout=()->finish("",true);
-    private static Intent request(){
+    private Intent request(){
         return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"te-IN")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language+"-IN")
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
     }
+    void init(Activity activity){host=activity;}
     @android.annotation.TargetApi(33)
-    void init(Activity host){
+    void prepare(String selected){
+        if(selected.equals(language))return;
+        cancel();
+        language=selected;available=false;
+        final int query=++revision;
         if(Build.VERSION.SDK_INT<33)return;
         try{
             if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(host))return;
-            engine=SpeechRecognizer.createOnDeviceSpeechRecognizer(host);
-            engine.setRecognitionListener(this);
+            if(engine==null){
+                engine=SpeechRecognizer.createOnDeviceSpeechRecognizer(host);
+                engine.setRecognitionListener(this);
+            }
             engine.checkRecognitionSupport(request(),host.getMainExecutor(),new RecognitionSupportCallback(){
                 public void onSupportResult(RecognitionSupport result){
+                    if(query!=revision)return;
                     for(String tag:result.getInstalledOnDeviceLanguages())
-                        if("te-IN".equalsIgnoreCase(tag)||"te".equalsIgnoreCase(tag))available=true;
+                        if(selected.equals(Locale.forLanguageTag(tag.replace('_','-')).getLanguage()))available=true;
                 }
-                public void onError(int error){available=false;}
+                public void onError(int error){if(query==revision)available=false;}
             });
         }catch(RuntimeException ignored){available=false;}
     }
-    boolean start(Consumer<String> callback){
+    boolean start(String selected,Consumer<String> callback){
+        if(!selected.equals(language)){prepare(selected);return false;}
         if(!available||engine==null)return false;
         try{
             done=callback;
@@ -55,6 +67,7 @@ final class TeluguSpeech implements RecognitionListener {
         }
     }
     void destroy(){
+        revision++;
         cancel();
         if(engine!=null)try{engine.destroy();}catch(RuntimeException ignored){}
         engine=null;
@@ -70,9 +83,6 @@ final class TeluguSpeech implements RecognitionListener {
     public void onResults(Bundle bundle){
         if(bundle==null){finish("",true);return;}
         List<String> options=bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if(options!=null)for(String value:options){
-            if(value!=null&&value.matches(".*[\\u0c00-\\u0c7f0-9].*")){finish(value,false);return;}
-        }
         String first=options==null||options.isEmpty()?null:options.get(0);
         finish(first==null?"":first,false);
     }

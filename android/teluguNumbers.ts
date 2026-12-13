@@ -1,3 +1,4 @@
+import {languageSupport,normalizeDigits} from "./languageSupport"
 import {months, type Field} from "../frontend/app/flow/panSpeech"
 
 const lengths:Partial<Record<Field,number>>={dob:8,mobile:10,postcode:6,aadhaar:12,year:4}
@@ -5,6 +6,7 @@ export const digitCount=(key:Field)=>lengths[key]||0
 export const numeric=(key:Field)=>!!digitCount(key)||key==="day"||key==="month"
 const numbers=new Map<string,string>()
 const series=[
+  ...Object.values(languageSupport).map(l=>l.digits),
   "సున్నా ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది",
   "జీరో వన్ టూ త్రీ ఫోర్ ఫైవ్ సిక్స్ సెవెన్ ఎయిట్ నైన్",
   "zero one two three four five six seven eight nine",
@@ -14,7 +16,7 @@ const series=[
 ]
 const fold=(s:string)=>s.toLowerCase().normalize("NFC").replace(/[\u200c\u200d]/g,"")
   .replace(/\p{Script=Latin}+/gu,w=>w.normalize("NFD").replace(/\p{M}/gu,""))
-  .replace(/[౦-౯]/g,c=>String(c.charCodeAt(0)-0xc66))
+  .replace(/[౦-౯०-९૦-૯೦-೯൦-൯௦-௯]/g,c=>String((c.charCodeAt(0)%16)-6))
 for(const row of series)row.split(" ").forEach((v,i)=>numbers.set(fold(v),String(i)))
 for(const [v,n] of Object.entries({సున్న:0,సునా:0,జీరో:0,ఒక:1,ఒక్కటి:1,మూడు:3,అయిదు:5,ఏడూ:7,ఎనిమిదీ:8,తొమిది:9,సున్నలు:0,sunnaa:0,okka:1,okathi:1,rendhu:2,naalughu:4,aidu:5,aaru:6,edhu:7,thommidhi:9,tommidhi:9,ఫస్ట్:1,రెండో:2,మొదటి:1}))numbers.set(v,String(n))
 for(const row of [
@@ -26,6 +28,7 @@ for(const [n,aliases] of [
   "sanna sunnah ziro sunnaa","vokati vakatti vokathi vokadii okkati","randu rendu","modu moodhu","nalughu",
   "aidhu ayidhu idu","aaroo","edoo","yenimidhi yenimidi yenmidi","thoamidhi tommidhi thommidi thommidhi"
 ].entries())for(const word of aliases.split(" "))if(word.length>1)numbers.set(word,String(n))
+for(const [word,digit] of Object.entries({पांच:5,छः:6,जीरो:0,ज़ीरो:0,सिफर:0,பூச்சியம்:0,சுழியம்:0,ಶೂನ್ಯ:0,പൂജ്യ:0,ഒന്നു:1,രണ്ടു:2,മൂന്നു:3,നാലു:4,അഞ്ചു:5,ഏഴു:7,എട്ടു:8,ഒൻപത്:9}))numbers.set(word,String(digit))
 const digitWords=[...numbers.keys()].filter(w=>numbers.get(w)!.length===1&&w.length>1).sort((a,b)=>b.length-a.length)
 function joined(token:string){
   let out=""
@@ -45,7 +48,7 @@ for(const row of ["ఇరవై ముప్పై నలభై యాభై అ
   row.split(" ").forEach((w,i)=>tens.set(w,20+10*i))
 const monthNames=new Map<string,string>()
 monthNames.set("agustu","08")
-for(const row of [months,"january february march april may june july august september october november december".split(" "),"janavari phibravari marchi epril me jun julai agastu septembar aktobar navambar disembar".split(" "),
+for(const row of [...Object.values(languageSupport).map(l=>l.months.split(" ")),months,"january february march april may june july august september october november december".split(" "),"janavari phibravari marchi epril me jun julai agastu septembar aktobar navambar disembar".split(" "),
   "జనవరి ఫిబ్రవరి మార్చి ఏప్రిల్ మే జూన్ జూలై ఆగస్ట్ సెప్టెంబరు అక్టోబరు నవంబరు డిసెంబరు".split(" ")])
   row.forEach((w,i)=>monthNames.set(w,String(i+1).padStart(2,"0")))
 

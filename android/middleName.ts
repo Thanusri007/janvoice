@@ -1,3 +1,4 @@
+import {languageSupport} from "./languageSupport"
 // Whisper may join Telugu words or split "middle name" across syllables.
 // Keep the negative ending mandatory, including after phonetic alternatives.
 const none="(?:లేదు|లేదండి|లేదండీ|లేదుసార్|ఉండదు|le+dh?[uo](?:andi|ndi|s[ai]r|gaaru)?|le+dh?andi)"
@@ -11,6 +12,13 @@ export function middleNameIntent(text:string):"absent"|"short"|"other" {
   const words=text.normalize("NFC").toLowerCase()
     .replace(/['’\u200c\u200d]/g,"").replace(/[.,!?।:;“”"\s-]+/g," ").trim()
   const s=words.replace(/ /g,"")
+  const normalized=(v:string)=>v.normalize("NFC").toLowerCase().replace(/[\s.,!?।]+/g,"")
+  for(const l of Object.values(languageSupport)){
+    if(normalized(words)===normalized(l.absent))return "absent"
+    if(normalized(words)===normalized(l.short))return "short"
+  }
+  if(/^(?:मेरा (?:कोई )?(?:मध्य|बीच का) नाम नहीं है|मुझे मध्य नाम नहीं है|माझे मधले नाव नाही|माझं मधलं नाव नाही|எனக்கு நடு பெயர் இல்லை|எனக்கு நடுப்பெயர் இல்லை|ನನಗೆ ಮಧ್ಯದ ಹೆಸರು ಇಲ್ಲ|എനിക്ക് മധ്യ നാമം ഇല്ല|എനിക്ക് മധ്യനാമം ഇല്ല|મારું મધ્ય નામ નથી|મારે મધ્ય નામ નથી)$/.test(words))return "absent"
+
   if (fullAnswer.test(s)
       || /^naa?kumidi(?:l)?n(?:eim|ame)le(?:dhu|du)?$/.test(s)
       || /^(?:i )?(?:(?:do not|dont|didnt) have|have no|havent got|no|without) (?:(?:a|my|any) )?middle name$/.test(words)

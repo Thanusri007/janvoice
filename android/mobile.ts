@@ -1,3 +1,4 @@
+import {languageSupport} from "./languageSupport"
 import {createTools} from "./extras"
 import {middleNameIntent} from "./middleName"
 import {numeric,numberPart,digitCount,dobText} from "./teluguNumbers"
@@ -212,7 +213,7 @@ function stateOf(s:string){
   const value=clean(s.replace(/\p{Script=Latin}+/gu,w=>w.normalize("NFD").replace(/\p{M}/gu,"")))
     .replace(/th?el[ae]n[gk]ha?nna|th?el[ae]ngh?ana+a?/g,"telangana")
     .replace(/a+ndh?ra+prad[eai]+sh/g,"andhrapradesh")
-  const aliases={ap:"Andhra Pradesh",ts:"Telangana",tg:"Telangana",up:"Uttar Pradesh",mp:"Madhya Pradesh",ఆంధ్ర:"Andhra Pradesh",తెలంగాన:"Telangana",తెలంగాణా:"Telangana",orissa:"Odisha"}
+  const aliases={மகாராஷ்டிரா:"Maharashtra",ಮಹಾರಾಷ್ಟ್ರ:"Maharashtra",മഹാരാഷ്ട്ര:"Maharashtra",મહારાષ્ટ્ર:"Maharashtra",ap:"Andhra Pradesh",ts:"Telangana",tg:"Telangana",up:"Uttar Pradesh",mp:"Madhya Pradesh",ఆంధ్ర:"Andhra Pradesh",తెలంగాన:"Telangana",తెలంగాణా:"Telangana",orissa:"Odisha"}
   if(Object.prototype.hasOwnProperty.call(aliases,value))return aliases[value]
   const options=states.filter(row=>row.some(a=>value.includes(clean(a))))
   return options.length===1?options[0][0]:""
@@ -319,10 +320,10 @@ function retry(){
 function progress(value:string){
   const size=digitCount(key)
   const left=size-value.length
-  const next=key==="dob"?(value.length<2?"రోజు":value.length<4?"నెల":"సంవత్సరం"):c.label(key)
   const remaining=key==="dob"?(value.length<2?2:value.length<4?4:8)-value.length:left
-  step("field",next+" · ఇంకా "+(remaining===1?"ఒక అంకె":remaining+" అంకెలు")+" చెప్పండి. మైక్ నొక్కి కొనసాగించండి.",
-    "చివరి అంకె తీసేయండి",()=>undoDigit(),"మళ్లీ మొదలు",()=>screen({stage:"field",key}))
+  const words=languageSupport[lang]
+  step("field",c.label(key)+" · "+words.more.replace("{n}",String(remaining)),
+    words.undo,()=>undoDigit(),words.reset,()=>screen({stage:"field",key}))
   partial=value
   text("heard",key==="dob"?dobText(value):key==="aadhaar"?value.replace(/\d(?=\d{4})/g,"•"):value)
 }
@@ -332,10 +333,10 @@ function undoDigit(){
 }
 async function response(transcript:string){
   let input=transcript.trim().replace(/[।.!?]+$/,"")
-  const numberTurn=lang==="te"&&numeric(key)&&["field","review"].includes(phase)
+  const numberTurn=numeric(key)&&["field","review"].includes(phase)
   if(numberTurn&&partial){
-    if(/^(?:మళ్లీ మొదలు|మొదటి నుంచి|clear|reset|start over)$/i.test(input))return screen({stage:"field",key})
-    if(/^(?:వెనక్కి|చివరి అంకె తీసేయండి|తీసేయండి|undo|back|delete)$/i.test(input))return undoDigit()
+    if(input===languageSupport[lang].reset||/^(?:మళ్లీ మొదలు|మొదటి నుంచి|clear|reset|start over)$/i.test(input))return screen({stage:"field",key})
+    if(input===languageSupport[lang].undo||/^(?:వెనక్కి|చివరి అంకె తీసేయండి|తీసేయండి|undo|back|delete)$/i.test(input))return undoDigit()
   }
   if(!input)return retry()
   if(lang==="te"){
@@ -416,7 +417,7 @@ async function response(transcript:string){
   const sensitive=["pan","aadhaar","mobile","dob","email","reference"].includes(key)
   const read=lang==="te"&&["first","last","middle","full"].includes(key)?readSpelling(v):v
   step("review",c.label(key)+" · "+g.approve,c.fill,()=>command("fill",key,v),g.retry,()=>screen({stage:"field",key}),false)
-  const nativeName=lang==="te"&&name&&/[\u0c00-\u0c7f]/.test(raw)
+  const nativeName=name&&/[\u0900-\u0d7f]/.test(raw)
   text("heard",nativeName?raw+" · "+v:v)
   if(lang==="te"&&key==="dob"){
     const [d,m,y]=v.split("/")

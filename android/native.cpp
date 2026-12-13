@@ -32,7 +32,7 @@ Java_org_janvoice_assist_MainActivity_decode(JNIEnv *env,jclass,jlong handle,jsh
         int n=env->GetArrayLength(audio);
         std::vector<short> pcm(n);
         env->GetShortArrayRegion(audio,0,n,pcm.data());
-        const int lead=lang.rfind("te:",0)==0?3200:0;
+        const int lead=3200;
         std::vector<float> samples(std::max(17600,n+lead),0.f);
         for(int i=0;i<n;i++) samples[i+lead]=pcm[i]/32768.f;
         auto p=whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
@@ -41,20 +41,20 @@ Java_org_janvoice_assist_MainActivity_decode(JNIEnv *env,jclass,jlong handle,jsh
         auto task=sep==std::string::npos?std::string():lang.substr(sep+1);
         if(sep!=std::string::npos)lang.resize(sep);
         p.language=lang.c_str();
-        if(lang=="te"){
-            p.initial_prompt="నమస్కారం. తెలుగు భాషలో మాట్లాడుతున్నాను.";
-            p.max_tokens=std::min(180,32+n/800);
-            if(n<=16000*6) p.audio_ctx=768;
-            if(task=="number"){
-                p.initial_prompt="Ankelu cheppandi. Digits, date of birth, phone number.";
-                p.audio_ctx=n<=16000*6?1024:0;
-                p.max_tokens=80;
-            }
-            if(task=="problem"&&n>=16000*2){
-                p.initial_prompt="Telugulo maatlaadandi. Meeku emi sahaayam kaavaali?";
-                p.audio_ctx=1024;
-            }
-        }
+        // Pin the selected language; never translate a transcript into English.
+        const char* hint=nullptr;
+        if(lang=="te")hint="తెలుగు భాషలో మాట్లాడుతున్నాను.";
+        else if(lang=="hi")hint="मैं हिंदी में बोल रहा हूँ।";
+        else if(lang=="mr")hint="मी मराठीत बोलत आहे.";
+        else if(lang=="ta")hint="நான் தமிழில் பேசுகிறேன்.";
+        else if(lang=="kn")hint="ನಾನು ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ.";
+        else if(lang=="ml")hint="ഞാൻ മലയാളത്തിൽ സംസാരിക്കുന്നു.";
+        else if(lang=="gu")hint="હું ગુજરાતીમાં બોલું છું.";
+        else if(lang=="en")hint="I am speaking English.";
+        else return nullptr;
+        p.initial_prompt=hint;
+        p.max_tokens=task=="number"?80:std::min(180,32+n/800);
+        p.detect_language=false;
         p.translate=false;
         p.no_context=p.no_timestamps=p.single_segment=p.suppress_blank=true;
         p.print_progress=p.print_realtime=p.print_timestamps=p.print_special=false;

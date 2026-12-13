@@ -26,13 +26,25 @@ function readingMode(on:boolean){
 }
 $("easy").onclick=()=>{readingMode(!easy);send("easy",String(easy))}
 let lang:keyof typeof lines="te", c=copy(lang), l=lines[lang]
-let phase="splash", context:string[]=[],selected="",region="",prompt="",speech="",pending="",key:Field="full"
+let phase="splash", context:string[]=[],selected="",region="",routeAnnouncement="",prompt="",speech="",pending="",key:Field="full"
 let model=false,listening=false,thinking=false,noVoice=false,closing=false
 let g=guidance(lang),denied=false,paused=false,seen=""
 let practice=-1,connected=true
 let answers:Partial<Record<Field,string>>={}
 let revision=0,screenTimer=0,loadTimer=0
 let partial=""
+const stateScripts:Partial<Record<keyof typeof lines,RegExp>>={
+  te:/\p{Script=Telugu}/u,hi:/\p{Script=Devanagari}/u,mr:/\p{Script=Devanagari}/u,
+  ta:/\p{Script=Tamil}/u,kn:/\p{Script=Kannada}/u,gu:/\p{Script=Gujarati}/u,
+  ml:/\p{Script=Malayalam}/u
+}
+function localizedState(name:string){
+  const names=states.find(row=>row[0]===name)
+  if(!names)return name
+  if(lang==="en")return names[0]
+  const script=stateScripts[lang]
+  return names.find((value,index)=>index>0&&script?.test(value))||name
+}
 let apply:()=>void=()=>{}, alternate:()=>void=()=>{}
 const editing=()=>["problem","state","field","review","setup","next"].includes(phase)
 function position(){
@@ -69,6 +81,7 @@ function refresh(){
 }
 function say(value:string){speech=value;send("say",lang,value)}
 function step(mode:string,message:string,primary="",fn=()=>{},second="",other=()=>{},read=true){
+  if(read&&routeAnnouncement){message=routeAnnouncement+" "+message;routeAnnouncement=""}
   partial=""
   revision++;phase=mode;prompt=message;closing=false
   clearTimeout(screenTimer)
@@ -79,7 +92,7 @@ function step(mode:string,message:string,primary="",fn=()=>{},second="",other=()
   show("action",!!primary);show("skip",!!second)
   text("skip",second);text("action",primary)
   apply=fn;alternate=other
-  const localRegion=lang==="te"?(region==="India"?"భారతదేశం":states.find(row=>row[0]===region)?.find(name=>/[\u0c00-\u0c7f]/.test(name))||region):region
+  const localRegion=region==="India"?(lang==="te"?"భారతదేశం":region):localizedState(region)
   text("caption",selected?((lang==="te"?services[selected].te:services[selected].name)+" · "+localRegion):languages.find(x=>x[0]===lang)![2])
   if(practice>=0)text("caption",labels[lang][1]+" · PAN · "+(practice+1)+" / "+practiceSteps.length)
   refresh()
@@ -202,18 +215,40 @@ function identify(input:string){
   context=matches
   if(matches.includes("new")&&matches.length>1)step("problem",lang==="te"?"పాన్ గురించి అడుగుతున్నారు. మొదటిసారి దరఖాస్తు చేయాలా, డౌన్‌లోడ్ చేయాలా, మరో కార్డు కావాలా లేదా సవరణ చేయాలా?":l[7])
   else if(matches.length===5&&matches.includes("pvc"))step("problem",lang==="te"?"ఆధార్ గురించి అడుగుతున్నారు. మొదటిసారి నమోదు చేసుకోవాలా, డౌన్‌లోడ్ చేయాలా లేదా వివరాలు మార్చాలా?":l[8])
-  else if(lang==="te"&&matches.length===1){
-    const id=matches[0]
-    step("state",services[id].te+". "+l[0])
-  }else step("state",l[0])
-  text("heard",lang==="te"?(matches.length===1?services[matches[0]].te:""):heard)
+  else {
+    const intro=lang==="te"&&matches.length===1?services[matches[0]].te+". ":""
+    chooseState(intro+l[0],heard)
+  }
+  if(matches.includes("new")&&matches.length>1||matches.length===5&&matches.includes("pvc"))text("heard",heard)
+}
+const languageState:Partial<Record<keyof typeof lines,string>>={kn:"Karnataka",ta:"Tamil Nadu",ml:"Kerala",gu:"Gujarat",mr:"Maharashtra"}
+const stateAnnouncement:Record<keyof typeof lines,string>={
+ en:"Based on your language, the selected state is {state}.",
+ te:"మీరు {state} రాష్ట్రాన్ని ఎంచుకున్నారు.",
+ hi:"आपकी भाषा के अनुसार {state} चुना गया है।",
+ ta:"உங்கள் மொழியின் அடிப்படையில் {state} தேர்ந்தெடுக்கப்பட்டது.",
+ mr:"तुमच्या भाषेनुसार {state} निवडले आहे.",
+ kn:"ನಿಮ್ಮ ಭಾಷೆಯ ಆಧಾರದ ಮೇಲೆ {state} ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ.",
+ gu:"તમારી ભાષા પ્રમાણે {state} પસંદ કર્યું છે.",
+ ml:"നിങ്ങളുടെ ഭാഷയുടെ അടിസ്ഥാനത്തിൽ {state} തിരഞ്ഞെടുത്തു."
+}
+function chooseState(question:string,heard:string){
+ if(lang==="te"){
+  const ask=question.replace(l[0],"మీరు తెలంగాణలోనా లేదా ఆంధ్రప్రదేశ్‌లోనా?")
+  step("state",ask,"తెలంగాణ",()=>openPortal("Telangana"),"ఆంధ్రప్రదేశ్",()=>openPortal("Andhra Pradesh"))
+  text("heard",heard);return
+ }
+ const automatic=languageState[lang]
+ if(automatic){routeAnnouncement=stateAnnouncement[lang]||"";openPortal(automatic);return}
+ step("state",question)
+ text("heard",heard)
 }
 const clean=(s:string)=>s.normalize().toLowerCase().replace(/[\s.,!?।\u200c\u200d-]/g,"")
 function stateOf(s:string){
   const value=clean(s.replace(/\p{Script=Latin}+/gu,w=>w.normalize("NFD").replace(/\p{M}/gu,"")))
     .replace(/th?el[ae]n[gk]ha?nna|th?el[ae]ngh?ana+a?/g,"telangana")
     .replace(/a+ndh?ra+prad[eai]+sh/g,"andhrapradesh")
-  const aliases={மகாராஷ்டிரா:"Maharashtra",ಮಹಾರಾಷ್ಟ್ರ:"Maharashtra",മഹാരാഷ്ട്ര:"Maharashtra",મહારાષ્ટ્ર:"Maharashtra",ap:"Andhra Pradesh",ts:"Telangana",tg:"Telangana",up:"Uttar Pradesh",mp:"Madhya Pradesh",ఆంధ్ర:"Andhra Pradesh",తెలంగాన:"Telangana",తెలంగాణా:"Telangana",orissa:"Odisha"}
+  const aliases={தமிழ்நாடு:"Tamil Nadu",ಕರ್ನಾಟಕ:"Karnataka",കേരളം:"Kerala",ગુજરાત:"Gujarat",ಆಂಧ್ರಪ್ರದೇಶ:"Andhra Pradesh","ஆந்திரப் பிரதேசம்":"Andhra Pradesh",तेलंगाना:"Telangana",महाराष्ट्र:"Maharashtra",மகாராஷ்டிரா:"Maharashtra",ಮಹಾರಾಷ್ಟ್ರ:"Maharashtra",മഹാരാഷ്ട്ര:"Maharashtra",મહારાષ્ટ્ર:"Maharashtra",ap:"Andhra Pradesh",ts:"Telangana",tg:"Telangana",up:"Uttar Pradesh",mp:"Madhya Pradesh",ఆంధ్ర:"Andhra Pradesh",తెలంగాన:"Telangana",తెలంగాణా:"Telangana",orissa:"Odisha"}
   if(Object.prototype.hasOwnProperty.call(aliases,value))return aliases[value]
   const options=states.filter(row=>row.some(a=>value.includes(clean(a))))
   return options.length===1?options[0][0]:""
@@ -221,6 +256,7 @@ function stateOf(s:string){
 function openPortal(input:string){
   region=stateOf(input)
   if(!region){if(lang==="te"){retry();return}step("state",g.retry+" "+l[0]);text("heard",input);return}
+  routeAnnouncement=stateAnnouncement[lang].replace("{state}",localizedState(region))
   selected=context[0]
   if(context.includes("india")||["telangana","andhra","prajavani","grievance"].includes(selected)){
     const grievance=context.includes("grievance")||context.includes("prajavani")

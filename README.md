@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/janvoice-banner.svg" alt="JanVoice — Government services, in your own words" width="100%"></p>
 
-<p align="center"><a href="https://janvoice.web.app"><strong>Website</strong></a> · <a href="https://github.com/hydra-eng/janvoice-android/releases/download/v1.4.4/JanVoice.apk"><strong>Download APK</strong></a> · <a href="#service-directory">Services</a> · <a href="#getting-started">Developer setup</a></p>
+<p align="center"><a href="https://janvoice.web.app"><strong>Website</strong></a> · <a href="https://github.com/Thanusri007/janvoice/releases/latest/download/JanVoice.apk"><strong>Download APK</strong></a> · <a href="#service-directory">Services</a> · <a href="#getting-started">Developer setup</a></p>
 
 <p align="center">
 <img alt="Android" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&amp;logoColor=white">
@@ -196,9 +196,7 @@ Directory sources: [portals.py](backend/app/agent/portals.py) and Android additi
 
 ### Install Android
 
-Use the [website](https://janvoice.web.app) or [v1.4.4 release](https://github.com/hydra-eng/janvoice-android/releases/tag/v1.4.4). Android 10+ is required. ARM64 and x86_64 libraries are included. Android may ask you to permit installation from the downloading browser.
-
-The APK remains distributed from `hydra-eng/janvoice-android`. This repository contains the source snapshot and documentation.
+Use the [website](https://janvoice.web.app) or [latest GitHub release](https://github.com/Thanusri007/janvoice/releases/latest). Android 10+ is required. ARM64 and x86_64 libraries are included. Android may ask you to permit installation from the downloading browser.
 
 ### Run the website
 

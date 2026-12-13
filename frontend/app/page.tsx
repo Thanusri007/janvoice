@@ -8,7 +8,7 @@ import CityMap, {type CityEntry} from "./CityMap";
 import FeatureAccordion, {type FeatureItem} from "./FeatureAccordion";
 import MotionToggle from "./MotionToggle";
 import VoiceMark from "./VoiceMark";
-const apk="https://github.com/hydra-eng/janvoice-android/releases/download/v1.4.4/JanVoice.apk";
+const apk="https://github.com/Thanusri007/janvoice/releases/latest/download/JanVoice.apk";
 const portraits=["4514bbefeb8f","52e5c92bebe4","a01070241dbf","340509928349","4a53c07f05c0","8f5377f78a28","756b225d3e8b","af1b7570d933","da7787eace74","867de793c432"];
 const features: readonly FeatureItem[]=[
  ["Speak naturally","Say what you need, like “I lost my PAN card” or “I need a driving licence.” Whisper transcribes your words on your phone."],

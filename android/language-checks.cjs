@@ -1,21 +1,60 @@
-const {JSDOM}=require('../frontend/node_modules/jsdom');const fs=require('fs'),assert=require('assert/strict');
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{
-for(const [code,request,state,none,digits] of [
-['en','new PAN card','Maharashtra','I do not have a middle name','one two three four five six seven eight nine zero'],
-['te','కొత్త పాన్','మహారాష్ట్ర','నాకు మధ్య పేరు లేదు','ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది సున్నా'],
-['hi','नया पैन','महाराष्ट्र','मेरा मध्य नाम नहीं है','एक दो तीन चार पाँच छह सात आठ नौ शून्य'],
-['mr','नवीन पॅन','महाराष्ट्र','माझे मधले नाव नाही','एक दोन तीन चार पाच सहा सात आठ नऊ शून्य'],
-['ta','புதிய பான்','மகாராஷ்டிரா','எனக்கு நடுப்பெயர் இல்லை','ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பூஜ்யம்'],
-['kn','ಹೊಸ ಪ್ಯಾನ್','ಮಹಾರಾಷ್ಟ್ರ','ನನಗೆ ಮಧ್ಯದ ಹೆಸರು ಇಲ್ಲ','ಒಂದು ಎರಡು ಮೂರು ನಾಲ್ಕು ಐದು ಆರು ಏಳು ಎಂಟು ಒಂಬತ್ತು ಸೊನ್ನೆ'],
-['ml','പുതിയ പാൻ','മഹാരാഷ്ട്ര','എനിക്ക് മധ്യനാമം ഇല്ല','ഒന്ന് രണ്ട് മൂന്ന് നാല് അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത് പൂജ്യം'],
-['gu','નવું પાન','મહારાષ્ટ્ર','મારું મધ્ય નામ નથી','એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ શૂન્ય']]){
-const w=new JSDOM(fs.readFileSync(__dirname+'/build/assets/index.html','utf8'),{runScripts:'outside-only',pretendToBeVisual:true}).window;
-const calls=[];w.Jan={send:(...a)=>calls.push(a)};w.ResizeObserver=class{observe(){}};w.eval(fs.readFileSync(__dirname+'/build/assets/mobile.js','utf8'));w.receive('ready','voice');await sleep(1200);
-const btn=[...w.document.querySelector('#languages').children].find(b=>b.lang===code);btn.click();
-const say=async t=>{w.receive('result',t);await sleep(20)};await say(request);assert.equal(w.document.body.dataset.phase,'state',code+' routing');await say(state);assert.ok(calls.some(a=>a[0]==='open'&&a[1]==='new'),code+' state');
-w.receive('page',JSON.stringify({stage:'field',key:'middle'}));
-// Adapter events are verified separately by portal-checks; test speech handlers below via module tests.
-console.log(code+' request and state passed');w.close();
+// Exercise language-driven service state selection using the packaged WebView code.
+// The Android bridge is mocked; no external portal is opened.
+const {JSDOM}=require("../frontend/node_modules/jsdom")
+const fs=require("node:fs"),assert=require("node:assert/strict")
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const mobile=fs.readFileSync(__dirname+"/build/assets/mobile.js","utf8")
+const html=fs.readFileSync(__dirname+"/build/assets/index.html","utf8")
+const cases=[
+  ["en","new PAN card","Maharashtra","Maharashtra"],
+  ["te","కొత్త పాన్","Telangana","తెలంగాణ"],
+  ["hi","नया पैन","Maharashtra","महाराष्ट्र"],
+  ["mr","नवीन पॅन","Maharashtra","महाराष्ट्र"],
+  ["ta","புதிய பான்","Tamil Nadu","தமிழ்நாடு"],
+  ["kn","ಹೊಸ ಪ್ಯಾನ್","Karnataka","ಕರ್ನಾಟಕ"],
+  ["ml","പുതിയ പാൻ","Kerala","കേരളം"],
+  ["gu","નવું પાન","Gujarat","ગુજરાત"]
+]
+async function create(code){
+  const w=new JSDOM(html,{runScripts:"outside-only",pretendToBeVisual:true,url:"file:///android_asset/index.html"}).window
+  const calls=[]
+  w.Jan={send:(...args)=>calls.push(args)}
+  w.ResizeObserver=class{observe(){}}
+  w.eval(mobile);w.receive("ready","voice");await sleep(1200)
+  const language=[...w.document.querySelector("#languages").children].find(button=>button.lang===code)
+  assert.ok(language,`missing language ${code}`);language.click()
+  return {w,calls}
 }
-})().catch(e=>{console.error(e);process.exitCode=1});
+async function run(){
+  for(const [code,request,expectedState,nativeState] of cases){
+    const {w,calls}=await create(code)
+    w.receive("result",request)
+    await sleep(25)
+    if(code==="te"){
+      assert.equal(w.document.body.dataset.phase,"state","Telugu must ask the citizen to choose a state")
+      assert.equal(w.document.querySelector("#action").textContent,"తెలంగాణ")
+      assert.equal(w.document.querySelector("#skip").textContent,"ఆంధ్రప్రదేశ్")
+      w.document.querySelector("#action").click()
+    }else if(["kn","ta","ml","gu","mr"].includes(code)){
+      assert.ok(calls.some(([name,id,state])=>name==="open"&&id==="new"&&state===expectedState),`${code} should auto-select ${expectedState}`)
+    }else{
+      assert.equal(w.document.body.dataset.phase,"state",`${code} should request a state because its language spans several states`)
+      w.receive("result",request==="new PAN card"?"Maharashtra":"महाराष्ट्र")
+    }
+    assert.ok(calls.some(([name,id,state])=>name==="open"&&id==="new"&&state===expectedState),`${code} routes to ${expectedState}`)
+    w.receive("screen",JSON.stringify({stage:"manual"}))
+    assert.ok(calls.some(([name,locale,message])=>name==="say"&&locale===code&&message.includes(nativeState)),`${code} announces ${nativeState}`)
+    assert.ok(w.document.querySelector("#caption").textContent.includes(nativeState),`${code} shows ${nativeState}`)
+    console.log(`${code}: routed to ${expectedState} and announced in ${code}`)
+    w.close()
+  }
+
+  for(const [choice,expectedState] of [["Telangana","Telangana"],["Andhra Pradesh","Andhra Pradesh"]]){
+    const {w,calls}=await create("te")
+    w.receive("result","కొత్త పాన్");await sleep(20)
+    w.receive("result",choice);await sleep(20)
+    assert.ok(calls.some(([name,id,state])=>name==="open"&&id==="new"&&state===expectedState),`Telugu voice choice ${choice}`)
+    w.close()
+  }
+}
+run().catch(error=>{console.error(error);process.exitCode=1})

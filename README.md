@@ -142,6 +142,8 @@ Exact versions are recorded in [package-lock.json](frontend/package-lock.json), 
 
 All eight languages are part of the product scope. Every language needs the same complete journey: recognizing the request, understanding the intended service, reading instructions aloud, entering details, correcting mistakes, and handling manual verification. Current coverage and validation are uneven; the existing tests do not establish complete support in every language. Names, accents, noise, installed voices, and device performance affect results.
 
+For PAN, Aadhaar, and other state-specific services, state selection follows the chosen language: Telugu offers **Telangana** and **Andhra Pradesh**; Kannada maps to Karnataka, Tamil to Tamil Nadu, Malayalam to Kerala, Gujarati to Gujarat, and Marathi to Maharashtra. Hindi and English ask the citizen to choose because they do not identify one state. Civic complaints use location and jurisdiction first; a language hint is only a fallback when location is unavailable. Check the destination before continuing.
+
 ## Service directory
 
 All configured app entry points are listed below. Each portal owns its eligibility, fees, availability, and authentication. Many routes provide portal access and guidance rather than complete automation. Links can change.
@@ -182,6 +184,36 @@ All configured app entry points are listed below. Each portal owns its eligibili
 | Track PAN | [tin.tin.proteantech.in](https://tin.tin.proteantech.in/pantan/StatusTrack.html?language=en) | Select PAN, enter the 15-digit acknowledgment and verify directly on the portal. |
 
 Directory sources: [portals.py](backend/app/agent/portals.py) and Android additions in [build.py](android/build.py). Field adapters live in [assist.js](android/assist.js), [service_browser.py](backend/app/agent/service_browser.py), and [pan_portal.py](backend/app/agent/pan_portal.py).
+
+## Civic complaint registry
+
+The civic intake API recognizes these issue categories. Classification is a draft for the citizen to review; it does not file a government complaint by itself.
+
+| Category | Examples |
+| :--- | :--- |
+| Streetlights | Broken or missing streetlight; fallen light pole |
+| Roads | Potholes, damaged roads or footpaths |
+| Flooding / drainage | Waterlogging, blocked drains, open manholes |
+| Electricity | Power faults, damaged wires or transformers |
+| Sanitation | Garbage collection, waste or street cleaning |
+| Water supply | No drinking water or a broken supply line |
+| General civic | Other local public-service issues |
+
+### Official civic channels configured in routing
+
+| Jurisdiction | Official portal | What it is for |
+| :--- | :--- | :--- |
+| Hyderabad, Telangana | [GHMC](https://www.ghmc.gov.in/) · [Citizen Charter](https://www.ghmc.gov.in/CitizenCharter/CitizenCharter-19.06.pdf) | GHMC civic grievances and municipal services. Open the citizen grievance option on the official site. |
+| Warangal, Telangana | [GWMC Grievance Registration](https://gwmc.gov.in/grievance_registration.aspx) | The official municipal grievance form; the citizen completes mobile verification and submission. |
+| Other Telangana locations | [Prajavani](https://prajavani.cgg.gov.in/) | Telangana public-service grievances, with official receipt and status tools. |
+| Haryana urban local bodies | [DULB Haryana e-Samadhan](https://grs.ulbharyana.gov.in/) | Municipal-service complaints for supported Haryana municipalities. Category availability can vary by municipality. |
+| Central-government matters | [CPGRAMS](https://pgportal.gov.in/) · [CPENGRAMS pension grievances](https://pgportal.gov.in/pension/) | Use only when the responsible authority is in the central public-grievance or central-pension scope. The portal says complaints sent by email are not entertained. |
+
+This is a limited routing set, not a directory of every Indian municipality. For other locations the current router returns CPGRAMS as a candidate; that may not be the correct channel for a local civic problem, so confirm the authority and portal before proceeding. No public submission API is configured for these municipal portals.
+
+### What a JanVoice reference means
+
+`JV-…` is a **JanVoice intake reference**, not a government complaint number. The API saves a reviewable record and gives the citizen an official portal link. The citizen completes portal login, OTP/CAPTCHA, review and final submission, then can save the portal-issued reference and status in JanVoice. SMTP notification is optional and only enabled for an explicitly configured recipient; an accepted email is not proof of official registration. Portal inspection is read-only.
 
 ## Privacy and user control
 

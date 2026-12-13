@@ -339,4 +339,3 @@ export default function HomePage() {
     {resources.length>0&&activeTab==="file"&&<aside className="resources"><h3>Official service resources</h3>{resources.map(r=><article key={r.id}><a href={r.url}>{r.name} ↗</a><p>{r.notes} <a href={r.source_url}>Source</a></p></article>)}</aside>}
     </section></div></main>;
 }
-

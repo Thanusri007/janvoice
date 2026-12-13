@@ -3,6 +3,7 @@ package org.janvoice.assist;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.location.*;
 import android.media.*;
 import android.net.Uri;
 import android.os.*;
@@ -21,6 +22,7 @@ public final class MainActivity extends Activity {
     static native byte[] decode(long model,short[] samples,String lang);
     static native void release(long model);
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService locator=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private WebView shell,portal;
@@ -38,6 +40,11 @@ public final class MainActivity extends Activity {
         public void onLost(android.net.Network n){ui.post(()->event("network","off"));}
     };
     private boolean remembered,permissionPending;
+    private boolean locating,locationPermissionPending;
+    private int locationGeneration;
+    private LocationManager locationManager;
+    private CancellationSignal locationCancellation;
+    private LocationListener locationListener;
     private String language="te";
     private int inspection,pickerPage;
     private volatile boolean easy;
@@ -216,10 +223,97 @@ public final class MainActivity extends Activity {
         return Arrays.copyOf(pcm,used-Math.max(0,quiet-4000));
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
-        if(code==1 && results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==2){
+            locationPermissionPending=false;
+            if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
+                startLocation();
+            }else event("locationError","permission");
+        } else if(code==1 && results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED){
             permissionPending=true;
             if(foreground)resumePermission();
         } else event("denied","");
+    }
+    private void locate(){
+        if(locating)return;
+        boolean coarse=checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        boolean fine=checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        if(!coarse&&!fine){
+            locationPermissionPending=true;
+            requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},2);
+            return;
+        }
+        startLocation();
+    }
+    private void startLocation(){
+        if(locating||isDestroyed())return;
+        try{
+            locating=true;
+            int request=++locationGeneration;
+            locationManager=getSystemService(LocationManager.class);
+            if(locationManager==null){finishLocationError(request,"unavailable");return;}
+            String provider=LocationManager.NETWORK_PROVIDER;
+            if(!locationManager.isProviderEnabled(provider))provider=LocationManager.GPS_PROVIDER;
+            if(!locationManager.isProviderEnabled(provider)){finishLocationError(request,"disabled");return;}
+            event("locating","");
+            ui.postDelayed(()->finishLocationError(request,"timeout"),18000);
+            if(Build.VERSION.SDK_INT>=30){
+                locationCancellation=new CancellationSignal();
+                locationManager.getCurrentLocation(provider,locationCancellation,ui::post,location->acceptLocation(request,location));
+            }else{
+                locationListener=new LocationListener(){
+                    @Override public void onLocationChanged(Location location){acceptLocation(request,location);}
+                    @Override public void onProviderDisabled(String name){finishLocationError(request,"disabled");}
+                };
+                locationManager.requestSingleUpdate(provider,locationListener,Looper.getMainLooper());
+            }
+        }catch(SecurityException|IllegalArgumentException ex){finishLocationError(locationGeneration,"permission");}
+    }
+    private void acceptLocation(int request,Location location){
+        if(!locating||request!=locationGeneration)return;
+        if(location==null){finishLocationError(request,"unavailable");return;}
+        stopLocationRequest();
+        locator.execute(()->{
+            JSONObject result=new JSONObject();
+            try{
+                result.put("latitude",location.getLatitude());result.put("longitude",location.getLongitude());
+                if(Geocoder.isPresent()){
+                    Geocoder geocoder=new Geocoder(this,Locale.getDefault());
+                    List<Address> list=geocoder.getFromLocation(location.getLatitude(),location.getLongitude(),1);
+                    if(list!=null&&!list.isEmpty()){
+                        Address a=list.get(0);
+                        result.put("state",a.getAdminArea()==null?"":a.getAdminArea());
+                        result.put("district",a.getSubAdminArea()==null?"":a.getSubAdminArea());
+                        result.put("city",firstNonEmpty(a.getLocality(),a.getSubLocality(),a.getSubAdminArea(),a.getFeatureName()));
+                        result.put("address",a.getMaxAddressLineIndex()>=0?a.getAddressLine(0):"");
+                    }
+                }
+                if(!result.has("state"))result.put("state","");
+                if(!result.has("district"))result.put("district","");
+                if(!result.has("city"))result.put("city","");
+                if(!result.has("address"))result.put("address","");
+                ui.post(()->{
+                    if(request!=locationGeneration||isDestroyed())return;
+                    locating=false;event("location",result.toString());
+                });
+            }catch(Exception ex){
+                ui.post(()->finishLocationError(request,"geocode"));
+            }
+        });
+    }
+    private String firstNonEmpty(String... values){
+        for(String value:values)if(value!=null&&!value.trim().isEmpty())return value;
+        return "";
+    }
+    private void finishLocationError(int request,String reason){
+        if(!locating||request!=locationGeneration)return;
+        stopLocationRequest();locating=false;locationGeneration++;
+        event("locationError",reason);
+    }
+    private void stopLocationRequest(){
+        if(locationCancellation!=null){locationCancellation.cancel();locationCancellation=null;}
+        if(locationManager!=null&&locationListener!=null){try{locationManager.removeUpdates(locationListener);}catch(SecurityException ignored){} locationListener=null;}
     }
     private void resumePermission(){
         if(!permissionPending)return;
@@ -256,6 +350,7 @@ public final class MainActivity extends Activity {
                     case "auth":if(portal==null)account.toggle();break;
                     case "forget":if(portal==null)account.remove(a);break;
                     case "language":cancel();language=a;deviceSpeech.prepare(a);break;
+                    case "locate":locate();break;
                     case "settings":
                         try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ignored){}
@@ -273,6 +368,11 @@ public final class MainActivity extends Activity {
                     case "external":
                         if(entry!=null)try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(entry))); }
                         catch(ActivityNotFoundException e){event("error","");}
+                        break;
+                    case "dial":
+                        if("civic-odisha".equals(service)&&"1929".equals(a))try{
+                            startActivity(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:1929")));
+                        }catch(ActivityNotFoundException ignored){}
                         break;
                     case "back":if(portal!=null && portal.canGoBack())portal.goBack();break;
                     case "close":closePortal();break;
@@ -300,8 +400,26 @@ public final class MainActivity extends Activity {
     private boolean safe(String url){
         if(url==null||entry==null)return false;
         Uri u=Uri.parse(url);
-        return "https".equals(u.getScheme()) && (Uri.parse(entry).getAuthority().equals(u.getAuthority()) ||
-            ("centre".equals(service)&&"bhuvan-app3.nrsc.gov.in".equals(u.getAuthority())));
+        if(!"https".equals(u.getScheme()))return false;
+        if(Uri.parse(entry).getAuthority().equals(u.getAuthority()))return true;
+        if("centre".equals(service)&&"bhuvan-app3.nrsc.gov.in".equals(u.getAuthority()))return true;
+        String host=u.getHost()==null?"":u.getHost().toLowerCase(Locale.ROOT);
+        if(!service.startsWith("civic-"))return false;
+        switch(service){
+            case "civic-ghmc":return host.equals("ghmc.gov.in")||host.endsWith(".ghmc.gov.in");
+            case "civic-gwmc":return host.equals("gwmc.gov.in")||host.endsWith(".gwmc.gov.in");
+            case "civic-telangana":return host.equals("cgg.gov.in")||host.endsWith(".cgg.gov.in");
+            case "civic-haryana":return host.equals("ulbharyana.gov.in")||host.endsWith(".ulbharyana.gov.in");
+            case "civic-dhanbad":return host.equals("dmcdhanbad.com")||host.endsWith(".dmcdhanbad.com");
+            case "civic-chennai":return host.equals("chennaicorporation.gov.in")||host.endsWith(".chennaicorporation.gov.in");
+            case "civic-ap":return host.equals("ap.gov.in")||host.endsWith(".ap.gov.in");
+            case "civic-south-power":return host.equals("tgsouthernpower.org")||host.endsWith(".tgsouthernpower.org");
+            case "civic-north-power":return host.equals("tgnpdcl.com")||host.endsWith(".tgnpdcl.com");
+            case "civic-odisha":return host.equals("saharsathi.odisha.gov.in");
+            case "civic-chhattisgarh":return host.equals("nidaan.cg.gov.in")||host.endsWith(".nidaan.cg.gov.in");
+            case "civic-national":return host.equals("pgportal.gov.in")||host.endsWith(".pgportal.gov.in");
+            default:return false;
+        }
     }
     private void open(String id,String region){
         JSONObject item=services.optJSONObject(id);
@@ -448,6 +566,7 @@ public final class MainActivity extends Activity {
         if(shell!=null){shell.destroy();shell=null;}
         worker.execute(()->{if(model!=0)release(model);});
         worker.shutdown();
+        stopLocationRequest();locator.shutdownNow();
         super.onDestroy();
     }
 }

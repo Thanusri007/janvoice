@@ -22,6 +22,7 @@ function form(html,url="https://onlineservices.proteantech.in/paam/details",serv
   const {window:w}=new JSDOM(html,{url,runScripts:"outside-only"})
   w.HTMLElement.prototype.getClientRects=function(){return this.hidden?[]:[{}]}
   w.HTMLElement.prototype.scrollIntoView=function(){}
+  Object.defineProperty(w.document.body,"innerText",{get(){return this.textContent}})
   const helper=w.eval(source)
   const invoke=(action="inspect",field="",v="")=>helper(action,service,"Telangana",url,field,v)
   invoke.value=()=>w.document.querySelector("input").value
@@ -42,6 +43,22 @@ const uidai=form('<div>Download Aadhaar</div>',"https://myaadhaar.uidai.gov.in/"
 assert.equal(uidai().stage,"uidaiHome")
 assert.equal(uidai("setup").stage,"refresh")
 count+=5
+const dhanbad=form('<title>Online Complaint Registration - Dhanbad Municipal Corporation</title><h1>Dhanbad Municipal Corporation</h1><form><input name="applicant_name"><input name="mobile"><select name="category"></select><textarea name="description"></textarea><button type="submit">Submit Complaint</button></form>',"https://dmcdhanbad.com/online-complaint-eng","civic-dhanbad")
+assert.equal(dhanbad().stage,"civicForm")
+assert.equal(dhanbad().noLogin,true)
+const chennai=form('<title>Register Complaint</title><h2>Registration of Complaint</h2><form><input name="complainantMobileTelephone"><input name="txtSMSOtp"><button>Click to Get OTP</button></form>',"https://erp.chennaicorporation.gov.in/pgr/citizen/BeforeReg.do","civic-chennai")
+assert.equal(chennai().stage,"civicAuth")
+const ghmc=form('<title>Welcome to IGS</title><h1>Lodge Grievance</h1><form><input name="mobile"><input name="otp"></form>',"https://igs.ghmc.gov.in/operator/send_otp_mobile","civic-ghmc")
+assert.equal(ghmc().stage,"civicAuth")
+const ap=form('<title>PGRS Public Grievance Redressal System</title><p>Register Grievance</p><form hidden><input name="username"><input type="password"></form>',"https://pgrs.ap.gov.in/","civic-ap")
+assert.equal(ap().stage,"civicEntry")
+assert.equal(ap().guest,true)
+const apGuestForm=form('<title>Register Grievance</title><h1>Register Grievance</h1><form><input name="name"><input name="mobile"><textarea name="grievance"></textarea><input name="captcha"></form>',"https://pgrs.ap.gov.in/Grievance/Register","civic-ap")
+assert.equal(apGuestForm().stage,"civicForm")
+const receipt=form('<title>Grievance Status</title><h1>Complaint successfully registered</h1><p>Complaint Reference Number: CIV-2026-4831</p>',"https://dmcdhanbad.com/online-complaint-eng","civic-dhanbad")
+assert.equal(receipt().stage,"civicReceipt")
+assert.equal(receipt().reference,"CIV-2026-4831")
+count+=6
 for(const [html,stage] of [
  ['<div role="alert">Invalid postal code</div>',"validation"],
  ['<input aria-invalid="true">',"validation"],

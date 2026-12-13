@@ -67,6 +67,25 @@
     }
     return {stage,key,required:required(e)}
   }
+  const civic=id.startsWith("civic-")
+  if(civic){
+    const bodyText=document.body?.innerText||""
+    const title=document.title||""
+    const headingText=all("h1,h2,h3,legend").map(e=>e.textContent||"").join(" ")
+    const success=/(?:complaint|grievance).{0,70}(?:successfully|has been|is)\s*(?:registered|submitted|filed|received)|(?:successfully|has been)\s*(?:registered|submitted|filed|received).{0,70}(?:complaint|grievance)/i.test(bodyText)
+    const ref=bodyText.match(/(?:complaint|grievance|ticket|token|registration)\s*(?:reference\s*)?(?:number|no\.?|id|#)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9/\-]{3,31})/i)
+    if(success&&ref)return {stage:"civicReceipt",reference:ref[1]}
+    const complaintHeading=/(?:complaint|grievance).{0,35}(?:register|registration|lodge|file|form)|(?:register|registration|lodge|file).{0,35}(?:complaint|grievance)/i.test(title+" "+headingText+" "+bodyText.slice(0,1200))
+    const authRequired=has(/otp|one.?time|verification.?code|mobile.?verification/i)||/\bOTP\b|one.?time password|verification code/i.test(bodyText)||all("input[type=password]").length>0||/(?:sign.?in|log.?in)\s+(?:to|before|for)/i.test(title+" "+headingText)
+    const complaintLink=all("a,button,input[type=button]").some(e=>/complaint|grievance/i.test((e.textContent||e.value||"").trim()))
+    const hasForm=all("form").some(form=>form.querySelectorAll("input:not([type=hidden]),select,textarea").length>=2)
+    if(id==="civic-ap"&&location.hostname==="pgrs.ap.gov.in"&&!hasForm&&/register grievance/i.test(bodyText))return {stage:"civicEntry",guest:true}
+    const directForm=hasForm&&complaintHeading
+    if(directForm&&authRequired)return {stage:"civicAuth"}
+    if(directForm)return {stage:"civicForm",noLogin:id==="civic-dhanbad"}
+    if(authRequired&&complaintHeading)return {stage:"civicAuth"}
+    if(complaintLink)return {stage:"civicEntry"}
+  }
   if(has(/otp|one.time|verification.?code|auth.?code/i))return guide("otp")
   if(has(/cvv|cc-|card.?number|upi.?pin|netbanking/i) || /\/payment/i.test(location.pathname))return guide("payment")
   const captcha=has(/captcha|security.?code/i)||all('iframe[src*="captcha" i],img[src*="captcha" i],.g-recaptcha').length
@@ -75,7 +94,7 @@
   if(has(/token.?number|token.?no|resume.?token/i))return guide("token")
   if(has(/ao.?code|ao.?type|assessing.?officer/i))return guide("officer")
   if(all('[aria-invalid=true],.invalid-feedback,.field-validation-error,[role=alert]').some(e=>e.getAttribute("aria-invalid")==="true"||/invalid|required|incorrect|mandatory|failed|error/i.test(e.textContent)))return guide("validation")
-  if(all("h1,h2,h3,legend").some(e=>/acknowledg(e)?ment receipt|application submitted successfully/i.test(e.textContent)))return guide("receipt")
+  if(!civic&&all("h1,h2,h3,legend").some(e=>/acknowledg(e)?ment receipt|application submitted successfully/i.test(e.textContent)))return guide("receipt")
   if(all("h1,h2,h3,legend").some(e=>/review your application|preview application/i.test(e.textContent)))return guide("preview")
   const buttons=all("button,input[type=submit],input[type=button]").map(e=>(e.textContent||e.value||"").trim())
   const auth=/login|sign.?in|authenticate/i.test(location.pathname) || buttons.some(t=>/^(?:get|request|send|generate|resend)\s*(?:an\s*)?otp/i.test(t)) ||

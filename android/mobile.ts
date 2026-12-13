@@ -9,6 +9,7 @@ import {matchServices} from "../frontend/app/flow/services"
 import {prepare,fields,readSpelling,type Field} from "../frontend/app/flow/panSpeech"
 import {guidance} from "./guidance"
 import {lines} from "./prompts"
+import {civicChoice,civicCategory,civicCopy,civicPortal,type CivicCategory} from "./civic"
 import states from "./build/states.json"
 import services from "./build/assets/services.json"
 
@@ -27,6 +28,7 @@ function readingMode(on:boolean){
 $("easy").onclick=()=>{readingMode(!easy);send("easy",String(easy))}
 let lang:keyof typeof lines="te", c=copy(lang), l=lines[lang]
 let phase="splash", context:string[]=[],selected="",region="",routeAnnouncement="",prompt="",speech="",pending="",key:Field="full"
+let civicIssue="",civicType:CivicCategory="general_civic",civicPlace=""
 let model=false,listening=false,thinking=false,noVoice=false,closing=false
 let g=guidance(lang),denied=false,paused=false,seen=""
 let practice=-1,connected=true
@@ -46,7 +48,7 @@ function localizedState(name:string){
   return names.find((value,index)=>index>0&&script?.test(value))||name
 }
 let apply:()=>void=()=>{}, alternate:()=>void=()=>{}
-const editing=()=>["problem","state","field","review","setup","next"].includes(phase)
+const editing=()=>["intent","problem","state","field","review","setup","next","civicIssue","civicLocation"].includes(phase)
 function position(){
   if($("portal").hidden)return
   const {left,top,width,height}=$("viewport").getBoundingClientRect()
@@ -103,7 +105,7 @@ function picker(){
   clearTimeout(screenTimer);clearTimeout(loadTimer)
   practice=-1;answers={};delete document.body.dataset.practice
   tools.clear()
-  revision++;context=[];pending=region=selected=speech=seen="";phase="picker";closing=false
+  revision++;context=[];pending=region=selected=speech=seen=civicIssue=civicPlace="";phase="picker";closing=false
   apply=alternate=()=>{}
   show("profile",false);show("account",true)
   send("close");document.body.classList.remove("active","enlarged")
@@ -123,7 +125,50 @@ function start(code:keyof typeof lines){
   send("language",code)
   show("picker",false);show("profile",false);show("account",false);show("desk",true);show("reset",true)
   $("expand").setAttribute("aria-label",code==="te"?"పేజీ పెద్దగా చూడండి":"Zoom page")
-  text("reset",l[9]);step("problem",c.ask)
+  text("reset",l[9]);showIntent()
+}
+function showIntent(){
+  const words=civicCopy[lang]
+  step("intent",words.question,words.complaint,beginComplaint,words.service,()=>step("problem",c.ask))
+}
+function beginComplaint(seed=""){
+  selected="";context=[];civicIssue="";civicType="general_civic";civicPlace="";region=""
+  const words=civicCopy[lang]
+  if(seed){acceptComplaint(seed);return}
+  step("civicIssue",words.issueAsk,words.general,()=>acceptComplaint("general civic complaint"),words.back,showIntent)
+}
+function acceptComplaint(input:string){
+  civicIssue=input.trim();civicType=civicCategory(input)||"general_civic"
+  requestCivicLocation()
+}
+function requestCivicLocation(){
+  const words=civicCopy[lang]
+  step("civicLocating",words.locating,words.retry,()=>send("locate"),words.manualLocation,()=>step("civicLocation",words.manualLocation))
+  send("locate")
+}
+function civicLocationError(){
+  const words=civicCopy[lang]
+  step("civicLocation",words.locationError,words.retry,()=>send("locate"),words.manualLocation,()=>step("civicLocation",words.manualLocation))
+}
+function civicRoute(state:string,city:string,district:string){
+  const normalizedState=stateOf(state)||stateOf([state,city,district].join(" "))
+  if(!normalizedState){civicLocationError();return}
+  region=normalizedState;civicPlace=[city,district,normalizedState].filter(Boolean).join(", ")
+  selected=civicPortal(normalizedState,city,district,civicType)||"civic-national"
+  context=[selected]
+  const open:Record<string,string>={
+    en:`Opening the official complaint portal for ${civicPlace}.`,
+    te:`${localizedState(normalizedState)} ప్రాంతానికి ఫిర్యాదు పోర్టల్ తెరుస్తున్నాను.`,
+    hi:`${localizedState(normalizedState)} क्षेत्र का शिकायत पोर्टल खोल रहा हूँ।`,
+    mr:`${localizedState(normalizedState)} भागासाठी तक्रार पोर्टल उघडत आहे.`,
+    ta:`${localizedState(normalizedState)} பகுதிக்கான புகார் தளத்தைத் திறக்கிறேன்.`,
+    kn:`${localizedState(normalizedState)} ಪ್ರದೇಶದ ದೂರು ಪೋರ್ಟಲ್ ತೆರೆಯುತ್ತಿದ್ದೇನೆ.`,
+    ml:`${localizedState(normalizedState)} പ്രദേശത്തെ പരാതി പോർട്ടൽ തുറക്കുന്നു.`,
+    gu:`${localizedState(normalizedState)} વિસ્તારનું ફરિયાદ પોર્ટલ ખોલું છું.`
+  }
+  routeAnnouncement=open[lang]||open.en
+  if(selected==="civic-national")routeAnnouncement+=" "+civicCopy[lang].notFiled
+  launch()
 }
 function profile(){
   phase="profile";show("picker",false);show("account",false);show("profile",true)
@@ -314,6 +359,51 @@ function screen(r:any){
     const msg=lang==="te"?(failed?"ఆధార్ డౌన్‌లోడ్ సేవ తెరుచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా బ్రౌజర్‌లో తెరవండి.":"ఆధార్ డౌన్‌లోడ్ పేజీ తెరవాలా? అవును అనండి."):(failed?"UIDAI could not open Download Aadhaar. Retry or open in your browser.":"Open Download Aadhaar?")
     step("setup",msg,failed?g.retry:c.next,()=>failed?launch():command("setup"),c.show,()=>send("external"));return
   }
+  if(selected.startsWith("civic-")&&r?.stage==="civicReceipt"){
+    const words=civicCopy[lang]
+    const reference=typeof r.reference==="string"?r.reference.trim():""
+    const message=words.receipt+(reference?(lang==="te"?" సూచన సంఖ్య: ":" Reference: ")+reference:"")
+    step("manual",message,c.read,inspect,c.show,()=>send("external"));return
+  }
+  if(selected.startsWith("civic-")&&r?.stage==="civicForm"){
+    const words=civicCopy[lang]
+    let message=words.form
+    if(r.noLogin){
+      const noLogin:Record<string,string>={en:" This Dhanbad Municipal Corporation-branded page shows no login or OTP prompt. Its host is dmcdhanbad.com; verify it is the right official portal before sharing personal details.",te:" ధన్‌బాద్ మున్సిపల్ కార్పొరేషన్ పేరుతో ఉన్న ఈ పేజీలో లాగిన్ లేదా ఓటీపీ అడగలేదు. dmcdhanbad.com చిరునామా సరైన అధికారిక పోర్టల్‌దేనని నిర్ధారించుకుని వ్యక్తిగత వివరాలు ఇవ్వండి.",hi:" धनबाद नगर निगम के नाम वाले इस पेज पर लॉगिन या OTP नहीं दिखा। निजी जानकारी देने से पहले dmcdhanbad.com पते की पुष्टि करें।",mr:" धनबाद महानगरपालिकेच्या नावाच्या या पानावर लॉगिन किंवा OTP दिसत नाही. वैयक्तिक माहिती देण्यापूर्वी dmcdhanbad.com पत्ता तपासा.",ta:" தனபாத் மாநகராட்சி எனக் குறிப்பிடும் இந்தப் பக்கத்தில் உள்நுழைவு அல்லது OTP இல்லை. தனிப்பட்ட விவரங்களை வழங்கும் முன் dmcdhanbad.com முகவரியை உறுதிப்படுத்தவும்.",kn:"ಧನ್ಬಾದ್ ನಗರ ನಿಗಮದ ಹೆಸರಿನ ಈ ಪುಟದಲ್ಲಿ ಸೈನ್-ಇನ್ ಅಥವಾ OTP ಕಾಣಲಿಲ್ಲ. ವೈಯಕ್ತಿಕ ವಿವರ ನೀಡುವ ಮೊದಲು dmcdhanbad.com ವಿಳಾಸ ಸರಿಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ.",ml:"ധൻബാദ് മുനിസിപ്പൽ കോർപ്പറേഷൻ എന്ന് പറയുന്ന ഈ പേജിൽ സൈൻ-ഇൻ അല്ലെങ്കിൽ OTP കാണുന്നില്ല. വ്യക്തിഗത വിവരങ്ങൾ നൽകുന്നതിന് മുമ്പ് dmcdhanbad.com വിലാസം ഉറപ്പാക്കുക.",gu:"ધનબાદ મહાનગરપાલિકાના નામવાળા આ પેજ પર સાઇન-ઇન અથવા OTP નથી. વ્યક્તિગત વિગતો આપતા પહેલાં dmcdhanbad.com સરનામાની પુષ્ટિ કરો."}
+      message+=noLogin[lang]||noLogin.en
+    }
+    step("manual",message,c.read,inspect,c.show,()=>send("external"));return
+  }
+  if(selected.startsWith("civic-")&&r?.stage==="civicAuth"){
+    step("manual",civicCopy[lang].auth,c.read,inspect,c.show,()=>send("external"));return
+  }
+  if(selected.startsWith("civic-")&&r?.stage==="civicEntry"){
+    const apGuest:Record<string,string>={
+      en:"The Andhra Pradesh Government PGRS manual describes a Register Grievance path without an account. Open that option. The portal may ask you to solve a CAPTCHA; check the complaint and submit it yourself.",
+      te:"ఆంధ్రప్రదేశ్ ప్రభుత్వ PGRS మార్గదర్శకంలో ఖాతా లేకుండా ఫిర్యాదు నమోదు చేసే మార్గం ఉంది. Register Grievance ఎంచుకోండి. క్యాప్చా అడగవచ్చు; ఫిర్యాదును చూసి మీరే సమర్పించండి.",
+      hi:"आंध्र प्रदेश सरकार की PGRS मार्गदर्शिका में बिना खाते के शिकायत दर्ज करने का विकल्प दिया गया है। Register Grievance चुनें। CAPTCHA आ सकता है; शिकायत जाँचकर स्वयं जमा करें।",
+      mr:"आंध्र प्रदेश सरकारच्या PGRS मार्गदर्शिकेत खात्याशिवाय तक्रार नोंदवण्याचा पर्याय आहे. Register Grievance निवडा. CAPTCHA लागू शकतो; तपशील तपासून तक्रार स्वतः सादर करा.",
+      ta:"ஆந்திரப் பிரதேச அரசின் PGRS வழிகாட்டியில் கணக்கு இல்லாமல் புகார் அளிக்கும் வழி உள்ளது. Register Grievance என்பதைத் தேர்ந்தெடுக்கவும். CAPTCHA வரலாம்; புகாரைச் சரிபார்த்து நீங்களே சமர்ப்பிக்கவும்.",
+      kn:"ಆಂಧ್ರ ಪ್ರದೇಶ ಸರ್ಕಾರದ PGRS ಮಾರ್ಗದರ್ಶಿಯಲ್ಲಿ ಖಾತೆಯಿಲ್ಲದೆ ದೂರು ದಾಖಲಿಸುವ ಆಯ್ಕೆ ಇದೆ. Register Grievance ಆಯ್ಕೆಮಾಡಿ. CAPTCHA ಕೇಳಬಹುದು; ದೂರನ್ನು ಪರಿಶೀಲಿಸಿ ನೀವೇ ಸಲ್ಲಿಸಿ.",
+      ml:"ആന്ധ്രാപ്രദേശ് സർക്കാർ PGRS മാർഗ്ഗനിർദ്ദേശത്തിൽ അക്കൗണ്ട് ഇല്ലാതെ പരാതി നൽകാനുള്ള വഴി പറയുന്നു. Register Grievance തിരഞ്ഞെടുക്കുക. CAPTCHA ആവശ്യമായേക്കാം; പരാതി പരിശോധിച്ച് നിങ്ങൾ തന്നെ സമർപ്പിക്കുക.",
+      gu:"આંધ્ર પ્રદેશ સરકારની PGRS માર્ગદર્શિકામાં ખાતા વિના ફરિયાદ નોંધાવવાનો વિકલ્પ છે. Register Grievance પસંદ કરો. CAPTCHA આવી શકે; ફરિયાદ ચકાસીને તમે જાતે સબમિટ કરો."
+    }
+    const odishaCall:Record<string,string>={en:"Call 1929",te:"1929కు కాల్ చేయండి",hi:"1929 पर कॉल करें",mr:"1929 वर कॉल करा",ta:"1929-க்கு அழைக்கவும்",kn:"1929ಕ್ಕೆ ಕರೆ ಮಾಡಿ",ml:"1929-ലേക്ക് വിളിക്കുക",gu:"1929 પર કૉલ કરો"}
+    const odishaHelp:Record<string,string>={
+      en:"Odisha's official Sahar Sathi site says its 24/7 support centre can register a civic complaint for you by phone. JanVoice will open the dialer; you choose whether to call.",
+      te:"ఒడిశా ప్రభుత్వ సహర్ సాథీ ప్రకారం 24/7 సహాయ కేంద్రం ఫోన్‌లో మీ తరఫున పౌర ఫిర్యాదు నమోదు చేయగలదు. JanVoice డయలర్ తెరుస్తుంది; కాల్ చేయాలా వద్దా మీరు నిర్ణయించండి.",
+      hi:"ओडिशा की आधिकारिक सहर साथी साइट के अनुसार 24/7 सहायता केंद्र फोन पर आपकी नागरिक शिकायत दर्ज कर सकता है। JanVoice डायलर खोलेगा; कॉल करना आपके हाथ में है।",
+      mr:"ओडिशाच्या अधिकृत सहर साथी संकेतस्थळानुसार 24/7 मदत केंद्र फोनवर तुमची नागरी तक्रार नोंदवू शकते. JanVoice डायलर उघडेल; कॉल करायचा निर्णय तुमचा आहे.",
+      ta:"ஒடிசாவின் அதிகாரப்பூர்வ சஹர் சாத்தி தளத்தின்படி, 24/7 உதவி மையம் தொலைபேசியில் உங்கள் குடிமைப் புகாரைப் பதிவு செய்யலாம். JanVoice டயலரைத் திறக்கும்; அழைப்பது உங்கள் முடிவு.",
+      kn:"ಒಡಿಶಾದ ಅಧಿಕೃತ ಸಹರ್ ಸಾಥಿ ತಾಣದ ಪ್ರಕಾರ 24/7 ಸಹಾಯ ಕೇಂದ್ರವು ಫೋನ್ ಮೂಲಕ ನಿಮ್ಮ ನಾಗರಿಕ ದೂರನ್ನು ದಾಖಲಿಸಬಹುದು. JanVoice ಡಯಲರ್ ತೆರೆಯುತ್ತದೆ; ಕರೆ ಮಾಡಬೇಕೇ ಎಂಬುದು ನಿಮ್ಮ ನಿರ್ಧಾರ.",
+      ml:"ഒഡീഷയുടെ ഔദ്യോഗിക സഹർ സാഥി സൈറ്റ് പ്രകാരം 24/7 സഹായകേന്ദ്രം ഫോണിലൂടെ നിങ്ങളുടെ പൗരപരാതി രജിസ്റ്റർ ചെയ്യാം. JanVoice ഡയലർ തുറക്കും; വിളിക്കണമോ എന്ന് നിങ്ങൾ തീരുമാനിക്കുക.",
+      gu:"ઓડિશાની સત્તાવાર સહર સાથી સાઇટ મુજબ 24/7 સહાય કેન્દ્ર ફોન પર તમારી નાગરિક ફરિયાદ નોંધાવી શકે છે. JanVoice ડાયલર ખોલશે; કૉલ કરવો કે નહીં તે તમે નક્કી કરો."
+    }
+    if(selected==="civic-odisha"){
+      step("manual",odishaHelp[lang],odishaCall[lang],()=>send("dial","1929"),c.read,inspect);return
+    }
+    step("manual",selected==="civic-ap"?apGuest[lang]:civicCopy[lang].entry,c.read,inspect,c.show,()=>send("external"));return
+  }
   if(r?.stage==="setup"){
     step("setup",l[4],c.next,()=>command("setup"),c.read,inspect);return
   }
@@ -339,7 +429,8 @@ function screen(r:any){
     const label=r.stage==="preview"?(lang==="te"?"అన్ని వివరాలు చూసి మీరే సమర్పించండి.":"Check every detail before submitting yourself."):(lang==="te"?"రసీదు సంఖ్యను భద్రపరచండి.":"Keep the official acknowledgment number.")
     step("manual",label,c.read,inspect);return
   }
-  step("manual",extra[r?.stage]||instruction||[help,c.manual].filter(Boolean).join(" "),c.read,inspect,c.show,()=>send("external"))
+  const civicFallback=selected.startsWith("civic-")?civicCopy[lang].unknown:""
+  step("manual",extra[r?.stage]||instruction||civicFallback||[help,c.manual].filter(Boolean).join(" "),c.read,inspect,c.show,()=>send("external"))
 }
 const valid={
   first:/^[A-Z][A-Z .'-]*$/,middle:/^[A-Z][A-Z .'-]*$/,last:/^[A-Z][A-Z .'-]*$/,full:/^[A-Z][A-Z .'-]*$/,
@@ -382,7 +473,7 @@ async function response(transcript:string){
     if(key==="middle"&&/^(?:da[dt]a|daata)\s*ve[yeia]+ndi$/i.test(input))input="దాటవేయండి"
     if(/^(avunu|aunu|awunu|sare)$/i.test(input))input="అవును"
     if(/^(kaadu|kadu)$/i.test(input))input="కాదు"
-    if(phase!=="problem"&&/[\u0900-\u0bff\u0c80-\u0dff\u3040-\u30ff\u4e00-\u9fff]/.test(input))return retry()
+    if(!["problem","intent","civicIssue","civicLocation"].includes(phase)&&/[\u0900-\u0bff\u0c80-\u0dff\u3040-\u30ff\u4e00-\u9fff]/.test(input))return retry()
   }
   const cmd=voiceCommand(input)
   if(cmd==="repeat")return say(speech)
@@ -392,9 +483,34 @@ async function response(transcript:string){
   if(cmd==="back"){
     if(phase==="review")return alternate()
     if(practice>=0){practice=Math.max(0,practice-1);return practiceScreen()}
+    if(phase==="intent"||phase==="civicIssue"||phase==="civicLocation")return showIntent()
     if(phase==="state"){context=[];return step("problem",c.ask)}
     if(selected)return send("back")
     return end()
+  }
+  if(phase==="intent"){
+    const choice=civicChoice(input)
+    const category=civicCategory(input)
+    if(choice==="complaint"||category)return beginComplaint(category?input:"")
+    if(choice==="service"){
+      const matches=matchServices(input,[],true)
+      if(matches.length){step("problem",c.ask);return identify(input)}
+      return step("problem",c.ask)
+    }
+    return retry()
+  }
+  if(phase==="civicIssue")return acceptComplaint(input)
+  if(phase==="civicLocation"){
+    const cityRoute=[
+      [/dhanbad|धनबाद/i,"Dhanbad","Jharkhand"],
+      [/hyderabad|హైదరా|हैदराबाद|ஹைதராபாத்|ಹೈದರಾಬಾದ್|હૈદરાબાદ/i,"Hyderabad","Telangana"],
+      [/warangal|వరంగల్|वारंगल|வாரங்கல்|ವಾರಂಗಲ್|વરંગલ/i,"Warangal","Telangana"],
+      [/chennai|சென்னை|चेन्नई/i,"Chennai","Tamil Nadu"]
+    ].find(([pattern])=>(pattern as RegExp).test(input))
+    const state=stateOf(input)||String(cityRoute?.[2]||"")
+    if(!state)return civicLocationError()
+    civicRoute(state,String(cityRoute?.[1]||""),"")
+    return
   }
   if(phase==="problem"&&cmd==="practice"&&["en","te"].includes(lang))return beginPractice()
   if(phase==="problem"&&cmd==="track")return track()
@@ -554,6 +670,15 @@ window.setInterval(()=>{
     case "account":account(JSON.parse(data));break
     case "authError":$("auth").removeAttribute("disabled");text("authError","Sign-in did not finish. Retry with Google Play services and an internet connection, or continue as a guest.");break
     case "position":position();break
+    case "locating":break
+    case "locationError":civicLocationError();break
+    case "location":{
+      try{
+        const place=JSON.parse(data)
+        civicRoute(String(place.state||""),String(place.city||""),String(place.district||""))
+      }catch{civicLocationError()}
+      break
+    }
     case "resume":paused=false;noVoice=false;position();refresh();if(phase==="manual")send("watch");break
     case "suspended":paused=true;listening=thinking=false;refresh();break
     case "denied":denied=true;listening=thinking=false;refresh();say(g.denied);break

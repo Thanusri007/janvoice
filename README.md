@@ -142,7 +142,39 @@ Exact versions are recorded in [package-lock.json](frontend/package-lock.json), 
 
 All eight languages are part of the product scope. Every language needs the same complete journey: recognizing the request, understanding the intended service, reading instructions aloud, entering details, correcting mistakes, and handling manual verification. Current coverage and validation are uneven; the existing tests do not establish complete support in every language. Names, accents, noise, installed voices, and device performance affect results.
 
-For PAN, Aadhaar, and other state-specific services, state selection follows the chosen language: Telugu offers **Telangana** and **Andhra Pradesh**; Kannada maps to Karnataka, Tamil to Tamil Nadu, Malayalam to Kerala, Gujarati to Gujarat, and Marathi to Maharashtra. Hindi and English ask the citizen to choose because they do not identify one state. Civic complaints use location and jurisdiction first; a language hint is only a fallback when location is unavailable. Check the destination before continuing.
+## Civic complaints
+
+For a civic complaint, JanVoice identifies the issue, requests location for this flow, and opens a location-matched authority channel. A portal opening is not a filed complaint. JanVoice shows a filed status only when the authority page visibly returns an acknowledgment and reference number. Citizens handle CAPTCHA, OTP, account login, and final submission.
+
+### Issue categories
+
+| Category | Examples |
+| :--- | :--- |
+| Streetlights | Broken lights or fallen poles |
+| Roads | Potholes, damaged roads, or footpaths |
+| Flooding / drainage | Waterlogging, blocked drains, open manholes |
+| Electricity | Outages, damaged wires, or transformers |
+| Sanitation | Garbage collection, waste, or street cleaning |
+| Water supply | No drinking water or broken supply lines |
+| General civic | Other local public-service issues |
+
+### Complaint channels
+
+| Jurisdiction | Entry point | Verified behavior / caveat |
+| :--- | :--- | :--- |
+| Andhra Pradesh | [PGRS](https://pgrs.ap.gov.in/) · [Government citizen manual](https://cdma.ap.gov.in/sites/default/files/pgrs.pdf) | Manual documents grievance filing without an account; CAPTCHA and citizen confirmation may still be needed. |
+| Odisha urban bodies | [Sahar Sathi](https://saharsathi.odisha.gov.in/) | Government support centre says it can register a complaint by phone at 1929. JanVoice opens the phone dialer; the citizen chooses whether to call. |
+| Dhanbad | [Dhanbad Municipal Corporation-branded form](https://dmcdhanbad.com/online-complaint-eng) | The inspected form showed no account or OTP prompt. It uses a `.com` host, not a government domain; verify the authority before sharing personal details. |
+| Hyderabad / GHMC | [GHMC grievance intake](https://igs.ghmc.gov.in/operator/send_otp_mobile) | Official intake begins with phone verification. |
+| Warangal / GWMC | [GWMC registration](https://gwmc.gov.in/grievance_registration.aspx) | Municipal grievance form; complete any verification the portal requests. |
+| Other Telangana locations | [Prajavani](https://prajavani.cgg.gov.in/) | State grievance portal; check that the relevant department accepts the issue. |
+| Haryana urban bodies | [e-Samadhan](https://grs.ulbharyana.gov.in/) | State ULB grievance portal; sign-in or phone verification may be required. |
+| Chennai / GCC | [Greater Chennai Corporation](https://erp.chennaicorporation.gov.in/pgr/citizen/BeforeReg.do) | Complaint registration begins with mobile OTP verification. |
+| Chhattisgarh urban bodies | [NIDAAN 1100](https://nidaan.cg.gov.in/website/) | State urban grievance portal; follow its registration requirements. |
+| Telangana electricity | [TGSPDCL](https://tgspdclwebportal.tgsouthernpower.org/) / [TGNPDCL](https://tgnpdcl.com/) | Route depends on the distribution district; verify the utility jurisdiction on the portal. |
+| Other locations | No local channel confirmed in JanVoice's current routing set | CPGRAMS is a central-government channel, not a confirmed municipal filing route. Do not treat a fallback portal as a local ticket. |
+
+No common public API was found for direct filing across Indian municipalities. These links offer different levels of access: AP has a documented guest route, Odisha offers phone-assisted registration, Dhanbad has a direct form on a non-government host that needs extra verification, and some other portals require phone OTP or login.
 
 ## Service directory
 
@@ -165,11 +197,11 @@ All configured app entry points are listed below. Each portal owns its eligibili
 | Driving licence · Sarathi | [sarathi.parivahan.gov.in](https://sarathi.parivahan.gov.in/sarathiservice/) | Choose the state where you want to apply on Sarathi. |
 | Vehicle RC · VAHAN | [vahan.parivahan.gov.in](https://vahan.parivahan.gov.in/vahanservice/) | Check your vehicle registration number before proceeding. |
 | Voter services | [voters.eci.gov.in](https://voters.eci.gov.in/) | Choose registration, a correction or electoral roll search. |
-| CPGRAMS sign up | [pgportal.gov.in](https://pgportal.gov.in/Registration) | Create a CPGRAMS account before lodging a public grievance. |
-| Public grievance · CPGRAMS | [pgportal.gov.in](https://pgportal.gov.in/) | Choose Lodge Public Grievance or View Status. |
+| CPGRAMS sign up | [pgportal.gov.in](https://pgportal.gov.in/Registration) | Create a CPGRAMS account before lodging a central public grievance. |
+| Public grievance · CPGRAMS | [pgportal.gov.in](https://pgportal.gov.in/) | Central grievance system; not a confirmed municipal complaint route. |
 | Central pension grievance | [pgportal.gov.in](https://pgportal.gov.in/pension/) | For central government pension grievances. Check your pension authority. |
 | Telangana MeeSeva | [ts.meeseva.telangana.gov.in](https://ts.meeseva.telangana.gov.in/) | Find certificate services or check an existing application. |
-| Andhra Pradesh Seva | [apseva.ap.gov.in](https://apseva.ap.gov.in/) | Look up a service request or find citizen services. |
+| Andhra Pradesh PGRS | [pgrs.ap.gov.in](https://pgrs.ap.gov.in/) | Public grievance system; the guest registration option may ask for CAPTCHA. |
 | Telangana Prajavani | [prajavani.cgg.gov.in](https://prajavani.cgg.gov.in/) | Check the public grievance options available for your district. |
 | Ration card · NFSA | [nfsa.gov.in](https://nfsa.gov.in/portal/appl/) | Choose your state or union territory for ration card applications. |
 | National scholarships | [scholarships.gov.in](https://scholarships.gov.in/Students) | Use the student section to register or check your application. |
@@ -185,36 +217,6 @@ All configured app entry points are listed below. Each portal owns its eligibili
 
 Directory sources: [portals.py](backend/app/agent/portals.py) and Android additions in [build.py](android/build.py). Field adapters live in [assist.js](android/assist.js), [service_browser.py](backend/app/agent/service_browser.py), and [pan_portal.py](backend/app/agent/pan_portal.py).
 
-## Civic complaint registry
-
-The civic intake API recognizes these issue categories. Classification is a draft for the citizen to review; it does not file a government complaint by itself.
-
-| Category | Examples |
-| :--- | :--- |
-| Streetlights | Broken or missing streetlight; fallen light pole |
-| Roads | Potholes, damaged roads or footpaths |
-| Flooding / drainage | Waterlogging, blocked drains, open manholes |
-| Electricity | Power faults, damaged wires or transformers |
-| Sanitation | Garbage collection, waste or street cleaning |
-| Water supply | No drinking water or a broken supply line |
-| General civic | Other local public-service issues |
-
-### Official civic channels configured in routing
-
-| Jurisdiction | Official portal | What it is for |
-| :--- | :--- | :--- |
-| Hyderabad, Telangana | [GHMC](https://www.ghmc.gov.in/) · [Citizen Charter](https://www.ghmc.gov.in/CitizenCharter/CitizenCharter-19.06.pdf) | GHMC civic grievances and municipal services. Open the citizen grievance option on the official site. |
-| Warangal, Telangana | [GWMC Grievance Registration](https://gwmc.gov.in/grievance_registration.aspx) | The official municipal grievance form; the citizen completes mobile verification and submission. |
-| Other Telangana locations | [Prajavani](https://prajavani.cgg.gov.in/) | Telangana public-service grievances, with official receipt and status tools. |
-| Haryana urban local bodies | [DULB Haryana e-Samadhan](https://grs.ulbharyana.gov.in/) | Municipal-service complaints for supported Haryana municipalities. Category availability can vary by municipality. |
-| Central-government matters | [CPGRAMS](https://pgportal.gov.in/) · [CPENGRAMS pension grievances](https://pgportal.gov.in/pension/) | Use only when the responsible authority is in the central public-grievance or central-pension scope. The portal says complaints sent by email are not entertained. |
-
-This is a limited routing set, not a directory of every Indian municipality. For other locations the current router returns CPGRAMS as a candidate; that may not be the correct channel for a local civic problem, so confirm the authority and portal before proceeding. No public submission API is configured for these municipal portals.
-
-### What a JanVoice reference means
-
-`JV-…` is a **JanVoice intake reference**, not a government complaint number. The API saves a reviewable record and gives the citizen an official portal link. The citizen completes portal login, OTP/CAPTCHA, review and final submission, then can save the portal-issued reference and status in JanVoice. SMTP notification is optional and only enabled for an explicitly configured recipient; an accepted email is not proof of official registration. Portal inspection is read-only.
-
 ## Privacy and user control
 
 - Local Android speech processing does not require a paid transcription API. Device speech services and installed voices have their own behavior and availability.
@@ -228,7 +230,9 @@ This is a limited routing set, not a directory of every Indian municipality. For
 
 ### Install Android
 
-Use the [website](https://janvoice.web.app) or [latest GitHub release](https://github.com/Thanusri007/janvoice/releases/latest). Android 10+ is required. ARM64 and x86_64 libraries are included. Android may ask you to permit installation from the downloading browser.
+Use the [website](https://janvoice.web.app) or [latest APK release](https://github.com/Thanusri007/janvoice/releases/latest). Android 10+ is required. ARM64 and x86_64 libraries are included. Android may ask you to permit installation from the downloading browser.
+
+The APK is distributed from the JanVoice GitHub Releases page. This repository contains the source snapshot and documentation.
 
 ### Run the website
 
@@ -288,9 +292,7 @@ janvoice/
 
 ## Verification and current limits
 
-The Android state-routing check covers all eight language selections using a simulated WebView bridge. It verifies Telugu state choice and mapped state routing, but does not measure microphone recognition or test live government pages.
-
-These checks do not establish a complete live PAN submission. Earlier practice fields were advanced with scripted responses; some audio samples were garbled or timed out. Authenticated pages, payments, issuance, and every listed website have not all been verified. Emulator performance does not establish smoothness on every phone.
+The portal fixtures check form detection, OTP prompts, receipt references, and supported PAN fields. The language flow checks simulate the Android bridge for all eight languages and selected civic routes. They do not verify real microphone recognition or submit a live complaint. Each government portal can change independently, and not every route has been checked on a physical phone.
 
 After installing dependencies, run relevant checks:
 
@@ -300,12 +302,11 @@ npm test
 
 # From the repository root
 node android/journey-checks.cjs
-node android/language-checks.cjs
 node android/portal-checks.cjs
 .\backend\.venv\Scripts\python.exe -m pytest backend/tests
 ```
 
-Some backend speech checks require downloaded models. Source code and the checks above document the current implementation and its limits.
+Some backend speech checks require downloaded models. The release asset is attached to the [latest GitHub release](https://github.com/Thanusri007/janvoice/releases/latest).
 
 ## Credits and contributions
 

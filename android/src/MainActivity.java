@@ -130,8 +130,8 @@ public final class MainActivity extends Activity {
     }
     private void requestStartupPermissions(){
         ArrayList<String> missing=new ArrayList<>();
-        for(String permission:new String[]{android.Manifest.permission.RECORD_AUDIO,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION}){
+        for(String permission:new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.Manifest.permission.ACCESS_FINE_LOCATION}){
             if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
         }
         if(!missing.isEmpty())requestPermissions(missing.toArray(new String[0]),3);

@@ -29,6 +29,22 @@ def init_db(db_path: Optional[str] = None) -> None:
         conn.execute("PRAGMA foreign_keys=ON;")
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS civic_intake (
+                ticket_id TEXT PRIMARY KEY,
+                owner_uid TEXT NOT NULL,
+                transcript TEXT NOT NULL,
+                formal_text TEXT NOT NULL,
+                category TEXT NOT NULL,
+                urgency TEXT NOT NULL,
+                latitude REAL,
+                longitude REAL,
+                state TEXT,
+                district TEXT,
+                authority TEXT NOT NULL,
+                official_channel TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
                 language TEXT NOT NULL,

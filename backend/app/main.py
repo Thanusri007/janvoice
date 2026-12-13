@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import router
+from app.api.civic_intake import router as civic_intake_router
 from app.config import settings
 from app.database.db import init_db
 from app.utils.errors import JanVoiceError
@@ -77,6 +78,7 @@ async def janvoice_error_handler(_request: Request, exc: JanVoiceError) -> JSONR
 
 
 app.include_router(router)
+app.include_router(civic_intake_router)
 
 if not settings.require_firebase_auth and settings.database_backend == "sqlite":
     from app.api.pan import router as pan_router

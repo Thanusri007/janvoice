@@ -6,6 +6,8 @@ __pycache__/
 
 # Node / Next.js
 frontend/node_modules/
+worker/node_modules/
+worker/.wrangler/
 frontend/.next/
 frontend/.next-firebase/
 frontend/out/

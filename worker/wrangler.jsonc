@@ -1,0 +1,8 @@
+{
+  "name": "janvoice-complaints",
+  "main": "index.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": {"FIREBASE_PROJECT": "janvoice-civic-2026"},
+  "observability": {"enabled": false}
+}

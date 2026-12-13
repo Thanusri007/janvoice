@@ -1,6 +1,7 @@
 (function(action,id,state,url,field,value){
   "use strict"
   if(location.href!==url || location.protocol!=="https:")return {stage:"manual"}
+  if(id==="new" && !document.body?.innerText.trim() && !document.querySelector("input,select,button"))return {stage:"empty"}
   const rule=(/*RULES*/)[id]
   if(!rule)return {stage:"manual"}
   const origin=new URL(location.href).origin

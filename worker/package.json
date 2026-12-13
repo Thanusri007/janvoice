@@ -1,0 +1,1 @@
+{"name":"janvoice-complaints","private":true,"type":"module","scripts":{"deploy":"wrangler deploy"},"dependencies":{"jose":"^6.0.0"},"devDependencies":{"wrangler":"4.173.1"}}

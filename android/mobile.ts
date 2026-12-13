@@ -1,3 +1,4 @@
+import {registryCopy} from "./registryCopy"
 import {languageSupport} from "./languageSupport"
 import {createTools} from "./extras"
 import {middleNameIntent} from "./middleName"
@@ -48,7 +49,7 @@ function localizedState(name:string){
   return names.find((value,index)=>index>0&&script?.test(value))||name
 }
 let apply:()=>void=()=>{}, alternate:()=>void=()=>{}
-const editing=()=>["intent","problem","state","field","review","setup","next","civicIssue","civicLocation"].includes(phase)
+const editing=()=>["intent","problem","state","field","review","setup","next","civicIssue","civicConfirm"].includes(phase)
 function position(){
   if($("portal").hidden)return
   const {left,top,width,height}=$("viewport").getBoundingClientRect()
@@ -84,6 +85,9 @@ function refresh(){
 function say(value:string){speech=value;send("say",lang,value)}
 function step(mode:string,message:string,primary="",fn=()=>{},second="",other=()=>{},read=true){
   if(read&&routeAnnouncement){message=routeAnnouncement+" "+message;routeAnnouncement=""}
+  $("complaintsList").replaceChildren()
+  show("myComplaints",mode==="intent")
+  text("myComplaints",registryCopy(lang).history)
   partial=""
   revision++;phase=mode;prompt=message;closing=false
   clearTimeout(screenTimer)
@@ -102,6 +106,7 @@ function step(mode:string,message:string,primary="",fn=()=>{},second="",other=()
   if(read)say(message)
 }
 function picker(){
+  waitingForLogin=null;send("cancelLocation")
   clearTimeout(screenTimer);clearTimeout(loadTimer)
   practice=-1;answers={};delete document.body.dataset.practice
   tools.clear()
@@ -128,53 +133,92 @@ function start(code:keyof typeof lines){
   text("reset",l[9]);showIntent()
 }
 function showIntent(){
+  waitingForLogin=null;send("cancelLocation")
   const words=civicCopy[lang]
   step("intent",words.question,words.complaint,beginComplaint,words.service,()=>step("problem",c.ask))
 }
+let signedName="", waitingForLogin:(()=>void)|null=null
+let coordinates:{latitude:number,longitude:number,city:string,place:string}|null=null
+let complaintKey="", nextPage=""
+function withAccount(action:()=>void){
+  if(signedName){action();return}
+  const w=registryCopy(lang)
+  step("registryLogin",w.login,w.login,()=>{waitingForLogin=action;send("auth")},civicCopy[lang].back,showIntent)
+}
 function beginComplaint(seed=""){
-  selected="";context=[];civicIssue="";civicType="general_civic";civicPlace="";region=""
-  const words=civicCopy[lang]
-  if(seed){acceptComplaint(seed);return}
-  step("civicIssue",words.issueAsk,words.general,()=>acceptComplaint("general civic complaint"),words.back,showIntent)
+  selected="";context=[];answers={};region="";coordinates=null
+  withAccount(()=>{
+    if(seed){acceptComplaint(seed);return}
+    step("civicIssue",civicCopy[lang].issueAsk,"",()=>{},civicCopy[lang].back,showIntent)
+  })
 }
 function acceptComplaint(input:string){
-  civicIssue=input.trim();civicType=civicCategory(input)||"general_civic"
+  civicIssue=input.trim()
+  civicType=civicCategory(input)||"general_civic"
+  complaintKey=crypto.randomUUID()
   requestCivicLocation()
 }
 function requestCivicLocation(){
-  const words=civicCopy[lang]
-  step("civicLocating",words.locating,words.retry,()=>send("locate"),words.manualLocation,()=>step("civicLocation",words.manualLocation))
+  step("civicLocating",registryCopy(lang).locating,"",()=>{},civicCopy[lang].back,showIntent)
   send("locate")
 }
-function civicLocationError(){
-  const words=civicCopy[lang]
-  step("civicLocation",words.locationError,words.retry,()=>send("locate"),words.manualLocation,()=>step("civicLocation",words.manualLocation))
+function locationRetry(message:string){
+  step("registryLocationError",message,registryCopy(lang).retry,requestCivicLocation,civicCopy[lang].back,showIntent)
 }
-function civicRoute(state:string,city:string,district:string){
-  const normalizedState=stateOf(state)||stateOf([state,city,district].join(" "))
-  if(!normalizedState){civicLocationError();return}
-  region=normalizedState;civicPlace=[city,district,normalizedState].filter(Boolean).join(", ")
-  selected=civicPortal(normalizedState,city,district,civicType)||"civic-national"
-  context=[selected]
-  const open:Record<string,string>={
-    en:`Opening the official complaint portal for ${civicPlace}.`,
-    te:`${localizedState(normalizedState)} ప్రాంతానికి ఫిర్యాదు పోర్టల్ తెరుస్తున్నాను.`,
-    hi:`${localizedState(normalizedState)} क्षेत्र का शिकायत पोर्टल खोल रहा हूँ।`,
-    mr:`${localizedState(normalizedState)} भागासाठी तक्रार पोर्टल उघडत आहे.`,
-    ta:`${localizedState(normalizedState)} பகுதிக்கான புகார் தளத்தைத் திறக்கிறேன்.`,
-    kn:`${localizedState(normalizedState)} ಪ್ರದೇಶದ ದೂರು ಪೋರ್ಟಲ್ ತೆರೆಯುತ್ತಿದ್ದೇನೆ.`,
-    ml:`${localizedState(normalizedState)} പ്രദേശത്തെ പരാതി പോർട്ടൽ തുറക്കുന്നു.`,
-    gu:`${localizedState(normalizedState)} વિસ્તારનું ફરિયાદ પોર્ટલ ખોલું છું.`
+function reviewComplaint(){
+  const w=registryCopy(lang)
+  step("civicConfirm",w.confirm+" "+civicIssue+" · "+coordinates?.place,w.send,submitComplaint,civicCopy[lang].back,()=>beginComplaint())
+  text("heard","BBMP Head Office · comm@bbmp.gov.in")
+}
+function submitComplaint(){
+  if(!coordinates)return
+  step("registrySending",registryCopy(lang).saving)
+  send("registrySend",JSON.stringify({...coordinates,request_id:complaintKey,transcript:civicIssue,category:civicType,language:lang}))
+}
+type Receipt={ticket_id:string;transcript:string;authority:string;recipient:string;place:string;status:string;created_at:string}
+function ticketText(row:Receipt){
+  const w=registryCopy(lang)
+  const status=row.status==="sent"?w.sent:row.status==="failed"?w.failed:w.unknown
+  const spoken:Record<string,[string,string]>={
+    en:["You said","Sent to BBMP Head Office, Bengaluru"],
+    kn:["ನೀವು ಹೇಳಿದ್ದು","BBMP ಬೆಂಗಳೂರು ಮುಖ್ಯ ಕಚೇರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ"],
+    te:["మీరు చెప్పింది","బెంగళూరులోని BBMP ప్రధాన కార్యాలయానికి పంపబడింది"],
+    hi:["आपने कहा","बेंगलुरु के BBMP मुख्यालय को भेजा गया"],
+    mr:["तुम्ही सांगितले","बंगळुरूतील BBMP मुख्यालयाला पाठवले"],
+    ta:["நீங்கள் கூறியது","பெங்களூரு BBMP தலைமை அலுவலகத்திற்கு அனுப்பப்பட்டது"],
+    ml:["നിങ്ങൾ പറഞ്ഞത്","ബെംഗളൂരുവിലെ BBMP ആസ്ഥാനത്തേക്ക് അയച്ചു"],
+    gu:["તમે કહ્યું","બેંગલુરુની BBMP મુખ્ય કચેરીને મોકલ્યું"]
   }
-  routeAnnouncement=open[lang]||open.en
-  if(selected==="civic-national")routeAnnouncement+=" "+civicCopy[lang].notFiled
-  launch()
+  const [said,to]=spoken[lang]
+  return w.ticket+" "+row.ticket_id+". "+said+": "+row.transcript+". "+to+" ("+row.recipient+"). "+status
 }
+function addReceipt(row:Receipt){
+  const card=document.createElement("article")
+  const heading=document.createElement("h3");heading.textContent=row.ticket_id;card.append(heading)
+  const w=registryCopy(lang)
+  for(const line of [row.transcript,row.place,row.authority+" · "+row.recipient,
+    new Date(row.created_at).toLocaleString(lang+"-IN"),row.status==="sent"?w.sent:row.status==="failed"?w.failed:w.unknown]){
+    const p=document.createElement("p");p.textContent=line;card.append(p)
+  }
+  const speak=document.createElement("button");speak.textContent=c.replay
+  speak.onclick=()=>say(ticketText(row));card.append(speak)
+  $("complaintsList").append(card)
+}
+function myComplaints(page=""){
+  withAccount(()=>{
+    const w=registryCopy(lang)
+    step("registryHistory",w.history,"",()=>{},civicCopy[lang].back,showIntent)
+    send("registryList",page)
+  })
+}
+$("myComplaints").onclick=()=>myComplaints()
 function profile(){
   phase="profile";show("picker",false);show("account",false);show("profile",true)
   show("reset",true);text("reset","← Back")
 }
 function account([name,records]:[string,[string,string,keyof typeof lines,number][]]){
+  signedName=name
+  if(name&&phase==="registryLogin"&&waitingForLogin){const next=waitingForLogin;waitingForLogin=null;next()}
   const auth=$("auth") as HTMLButtonElement
   auth.disabled=false
   auth.textContent=name?"Sign out":"Sign in with Google"
@@ -184,7 +228,7 @@ function account([name,records]:[string,[string,string,keyof typeof lines,number
   text("recent",records.length?"":"Your recently opened services will appear here.")
   for(const [service,state,code,date] of records){
     const language=languages.find(x=>x[0]===code)
-    if(!language || !Object.prototype.hasOwnProperty.call(services,service))continue
+    if(service.startsWith("civic-") || !language || !Object.prototype.hasOwnProperty.call(services,service))continue
     const row=document.createElement("div"),open=document.createElement("button"),details=document.createElement("small"),remove=document.createElement("button")
     row.className="session"
     open.textContent=code==="te"?services[service].te:services[service].name
@@ -319,13 +363,14 @@ function launch(){
   text("host",new URL(service.url).host)
   send("open",selected,region);position()
   step("loading",c.open+"…","",()=>{},"",()=>{},false)
-  loadTimer=window.setTimeout(unavailable,20000)
+  loadTimer=window.setTimeout(unavailable,45000)
 }
 function unavailable(){
   if(!selected||closing)return
   clearTimeout(loadTimer)
+  routeAnnouncement="";show("portal",false);send("hidePortal");
   const uidai=lang==="te"&&selected==="download"
-  step("error",uidai?"ఆధార్ డౌన్‌లోడ్ అని అర్థమైంది. మై ఆధార్ పేజీ తెరుచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా బ్రౌజర్‌లో తెరవండి.":c.blocked,c.show,()=>send("external"),uidai?"మళ్లీ ప్రయత్నించండి":g.retry,()=>{if(connected)launch();else say(labels[lang][3])})
+  step("error",uidai?"ఆధార్ డౌన్‌లోడ్ అని అర్థమైంది. మై ఆధార్ పేజీ తెరుచుకోలేదు. మళ్లీ ప్రయత్నించండి లేదా బ్రౌజర్‌లో తెరవండి.":c.blocked,registryCopy(lang).retry,launch,c.show,()=>send("external"))
 }
 function inspect(){if(practice>=0)practiceScreen();else send("inspect")}
 function command(action:string,k="",v=""){
@@ -342,6 +387,7 @@ function command(action:string,k="",v=""){
 }
 function screen(r:any){
   if((!selected&&practice<0)||closing||phase==="error")return
+  if(!r || r.stage==="empty"){if(!loadTimer)loadTimer=window.setTimeout(unavailable,12000);return}
   clearTimeout(screenTimer)
   clearTimeout(loadTimer)
   seen=(r?.stage||"manual")+"/"+(r?.key||"")
@@ -488,7 +534,7 @@ async function response(transcript:string){
     if(key==="middle"&&/^(?:da[dt]a|daata)\s*ve[yeia]+ndi$/i.test(input))input="దాటవేయండి"
     if(/^(avunu|aunu|awunu|sare)$/i.test(input))input="అవును"
     if(/^(kaadu|kadu)$/i.test(input))input="కాదు"
-    if(!["problem","intent","civicIssue","civicLocation"].includes(phase)&&/[\u0900-\u0bff\u0c80-\u0dff\u3040-\u30ff\u4e00-\u9fff]/.test(input))return retry()
+    if(!["problem","intent","civicIssue","civicConfirm"].includes(phase)&&/[\u0900-\u0bff\u0c80-\u0dff\u3040-\u30ff\u4e00-\u9fff]/.test(input))return retry()
   }
   const cmd=voiceCommand(input)
   if(cmd==="repeat")return say(speech)
@@ -515,16 +561,9 @@ async function response(transcript:string){
     return retry()
   }
   if(phase==="civicIssue")return acceptComplaint(input)
-  if(phase==="civicLocation"){
-    const cityRoute=[
-      [/dhanbad|धनबाद/i,"Dhanbad","Jharkhand"],
-      [/hyderabad|హైదరా|हैदराबाद|ஹைதராபாத்|ಹೈದರಾಬಾದ್|હૈદરાબાદ/i,"Hyderabad","Telangana"],
-      [/warangal|వరంగల్|वारंगल|வாரங்கல்|ವಾರಂಗಲ್|વરંગલ/i,"Warangal","Telangana"],
-      [/chennai|சென்னை|चेन्नई/i,"Chennai","Tamil Nadu"]
-    ].find(([pattern])=>(pattern as RegExp).test(input))
-    const state=stateOf(input)||String(cityRoute?.[2]||"")
-    if(!state)return civicLocationError()
-    civicRoute(state,String(cityRoute?.[1]||""),"")
+  if(phase==="civicConfirm"){
+    if([registryCopy(lang).send,c.fill,c.next].includes(input)||/^(yes|send|confirm|ok|అవును|సరే|हाँ|हां|हो|ஆம்|ಹೌದು|അതെ|હા)$/i.test(input))submitComplaint()
+    else reviewComplaint()
     return
   }
   if(phase==="problem"&&cmd==="practice"&&["en","te"].includes(lang))return beginPractice()
@@ -697,15 +736,40 @@ window.setInterval(()=>{
   switch(type){
     case "easy":readingMode(data==="true");break
     case "account":account(JSON.parse(data));break
-    case "authError":$("auth").removeAttribute("disabled");text("authError","Sign-in did not finish. Retry with Google Play services and an internet connection, or continue as a guest.");break
+    case "authError":if(phase==="registryLogin")say(registryCopy(lang).login+" "+registryCopy(lang).retry);$("auth").removeAttribute("disabled");text("authError","Sign-in did not finish. Retry with Google Play services and an internet connection, or continue as a guest.");break
     case "position":position();break
     case "locating":break
-    case "locationError":civicLocationError();break
+    case "locationError":
+      if(phase==="civicLocating")locationRetry(registryCopy(lang).locating+" "+registryCopy(lang).retry)
+      break
     case "location":{
-      try{
-        const place=JSON.parse(data)
-        civicRoute(String(place.state||""),String(place.city||""),String(place.district||""))
-      }catch{civicLocationError()}
+      if(phase!=="civicLocating")break
+      const p=JSON.parse(data)
+      if(!/^(bengaluru|bangalore)( city)?$/i.test(p.city)||!Number.isFinite(p.latitude)||!Number.isFinite(p.longitude)){
+        locationRetry(registryCopy(lang).outside);break
+      }
+      coordinates={latitude:p.latitude,longitude:p.longitude,city:"Bengaluru",place:p.address||p.city}
+      reviewComplaint();break
+    }
+    case "registryReceipt":{
+      if(phase!=="registrySending")break
+      const row=JSON.parse(data), w=registryCopy(lang)
+      step("registryReceipt",ticketText(row),w.history,()=>myComplaints(),civicCopy[lang].back,showIntent)
+      addReceipt(row);break
+    }
+    case "registryList":{
+      if(phase!=="registryHistory")break
+      const result=JSON.parse(data), w=registryCopy(lang)
+      nextPage=result.next||""
+      step("registryHistory",result.items.length?w.history:w.empty,nextPage?w.next:"",()=>myComplaints(nextPage),civicCopy[lang].back,showIntent)
+      for(const row of result.items)addReceipt(row)
+      break
+    }
+    case "registryError":{
+      if(!["registryHistory","registrySending"].includes(phase))break
+      const w=registryCopy(lang),history=phase==="registryHistory"
+      step("registryError",data==="outside"?w.outside:data==="permission"?w.permission:data==="auth"?w.login:w.network,
+        w.retry,history?()=>myComplaints():reviewComplaint,w.history,()=>myComplaints())
       break
     }
     case "phoneHint":if(data)acceptPhoneHint(data);else if(phase==="manual"&&seen.startsWith("civicAuth/")){key="mobile";screen({stage:"field",key:"mobile"})}else if(phase==="field"&&key==="mobile")say(g.retry);break
@@ -735,10 +799,10 @@ window.setInterval(()=>{
       const announcement=routeAnnouncement
       routeAnnouncement=""
       step("loading",(announcement?announcement+" "+c.open:c.open)+"…","",()=>{},"",()=>{},!!announcement)
-      loadTimer=window.setTimeout(unavailable,20000)
+      loadTimer=window.setTimeout(unavailable,45000)
       break
     }
-    case "screen":if(phase==="error"&&data!=="null")phase="loading";screen(JSON.parse(data));break
+    case "screen":if(phase!=="error")screen(JSON.parse(data));break
   }
 }
 send("init")

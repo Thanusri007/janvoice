@@ -33,6 +33,7 @@ public final class MainActivity extends Activity {
     private String currentVoice="";
     private boolean firstCleanup=true;
     private Account account;
+    private ComplaintClient complaints;
     private PersonalStore personal;
     private final ExecutorService files=Executors.newSingleThreadExecutor();
     private boolean covered;
@@ -93,6 +94,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(0xff101514);
         setContentView(root);
         account=new Account(this,this::event);
+        complaints=new ComplaintClient(this,files,this::event);
         personal=new PersonalStore(this,account,files,this::event);
         network=getSystemService(android.net.ConnectivityManager.class);
         network.registerDefaultNetworkCallback(online);
@@ -126,15 +128,6 @@ public final class MainActivity extends Activity {
             if(pendingPrompt!=null)speak(pendingLocale,pendingPrompt);
         }));
         shell.loadUrl("file:///android_asset/index.html");
-        requestStartupPermissions();
-    }
-    private void requestStartupPermissions(){
-        ArrayList<String> missing=new ArrayList<>();
-        for(String permission:new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,
-                android.Manifest.permission.ACCESS_FINE_LOCATION}){
-            if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
-        }
-        if(!missing.isEmpty())requestPermissions(missing.toArray(new String[0]),3);
     }
     private void configure(WebView w){
         WebSettings s=w.getSettings();
@@ -236,9 +229,8 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
-        if(code==3){
-            return;
-        }else if(code==2){
+        if(code==2){
+            if(!locationPermissionPending)return;
             locationPermissionPending=false;
             if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
@@ -305,7 +297,7 @@ public final class MainActivity extends Activity {
             try{
                 result.put("latitude",location.getLatitude());result.put("longitude",location.getLongitude());
                 if(Geocoder.isPresent()){
-                    Geocoder geocoder=new Geocoder(this,Locale.getDefault());
+                    Geocoder geocoder=new Geocoder(this,Locale.ENGLISH);
                     List<Address> list=geocoder.getFromLocation(location.getLatitude(),location.getLongitude(),1);
                     if(list!=null&&!list.isEmpty()){
                         Address a=list.get(0);
@@ -376,7 +368,11 @@ public final class MainActivity extends Activity {
                     case "auth":if(portal==null)account.toggle();break;
                     case "forget":if(portal==null)account.remove(a);break;
                     case "language":cancel();language=a;deviceSpeech.prepare(a);break;
-                    case "locate":locate();break;
+                    case "locate":if(portal==null)locate();break;
+                    case "cancelLocation":
+                        locationGeneration++;locating=false;locationPermissionPending=false;stopLocationRequest();break;
+                    case "registryList":if(portal==null)complaints.request(false,a);break;
+                    case "registrySend":if(portal==null)complaints.request(true,a);break;
                     case "phoneHint":phoneHint();break;
                     case "settings":
                         try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -402,6 +398,7 @@ public final class MainActivity extends Activity {
                         }catch(ActivityNotFoundException ignored){}
                         break;
                     case "back":if(portal!=null && portal.canGoBack())portal.goBack();break;
+                    case "hidePortal":if(portal!=null)portal.setVisibility(View.INVISIBLE);break;
                     case "close":closePortal();break;
                 }
             });
@@ -454,11 +451,13 @@ public final class MainActivity extends Activity {
         closePortal();
         service=id;entry=item.optString("url");state=region;remembered=false;
         WebView w=new WebView(this);
-        portal=w;configure(w);if(covered)w.setVisibility(View.INVISIBLE);
+        portal=w;configure(w);w.setBackgroundColor(android.graphics.Color.WHITE);if(covered)w.setVisibility(View.INVISIBLE);
         WebSettings settings=w.getSettings();
         String agent=settings.getUserAgentString().replaceFirst("\\([^)]*\\)","(X11; Linux x86_64)")
             .replace(" Mobile "," ").replace("Version/4.0 ","");
         settings.setUserAgentString(agent);
+        if(Build.VERSION.SDK_INT>=33)settings.setAlgorithmicDarkeningAllowed(false);
+        else settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         settings.setTextZoom(easy?115:100);
         settings.setSupportZoom(true);
         w.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -516,7 +515,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String url){
                 // UIDAI can replace the initial path with "/" before WebView reports finish.
-                if(loading&&v==portal&&"download".equals(service)&&safe(v.getUrl())&&safe(url)&&!loadFailed)url=v.getUrl();
+                if(loading&&v==portal&&safe(v.getUrl())&&safe(url)&&!loadFailed && Uri.parse(v.getUrl()).getHost().equals(Uri.parse(url).getHost()))url=v.getUrl();
                 if(!loading)return;
                 if(v!=portal || loadFailed || !safe(url) || !url.equals(v.getUrl()))return;
                 fitPortal();
@@ -559,6 +558,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==76){complaints.result(result,data);return;}
         if(personal.result(code,result,data))return;
         if(code==75){
             phoneHintPending=false;

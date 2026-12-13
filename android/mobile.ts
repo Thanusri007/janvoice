@@ -239,7 +239,7 @@ function chooseState(question:string,heard:string){
   text("heard",heard);return
  }
  const automatic=languageState[lang]
- if(automatic){routeAnnouncement=stateAnnouncement[lang]||"";openPortal(automatic);return}
+ if(automatic){openPortal(automatic);return}
  step("state",question)
  text("heard",heard)
 }
@@ -575,11 +575,14 @@ window.setInterval(()=>{
     case "idle":thinking=listening=false;refresh();break
     case "result":thinking=listening=false;refresh();if(editing())response(data).catch(retry);break
     case "error":if(selected)unavailable();break
-    case "loading":
+    case "loading":{
       clearTimeout(loadTimer);text("host",data)
-      step("loading",c.open+"…","",()=>{},"",()=>{},false)
+      const announcement=routeAnnouncement
+      routeAnnouncement=""
+      step("loading",(announcement?announcement+" "+c.open:c.open)+"…","",()=>{},"",()=>{},!!announcement)
       loadTimer=window.setTimeout(unavailable,20000)
       break
+    }
     case "screen":if(phase==="error"&&data!=="null")phase="loading";screen(JSON.parse(data));break
   }
 }

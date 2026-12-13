@@ -42,9 +42,10 @@ async function run(){
       w.receive("result",request==="new PAN card"?"Maharashtra":"महाराष्ट्र")
     }
     assert.ok(calls.some(([name,id,state])=>name==="open"&&id==="new"&&state===expectedState),`${code} routes to ${expectedState}`)
-    w.receive("screen",JSON.stringify({stage:"manual"}))
-    assert.ok(calls.some(([name,locale,message])=>name==="say"&&locale===code&&message.includes(nativeState)),`${code} announces ${nativeState}`)
+    w.receive("loading","pan.example")
+    assert.ok(calls.some(([name,locale,message])=>name==="say"&&locale===code&&message.includes(nativeState)),`${code} announces ${nativeState} as the portal opens`)
     assert.ok(w.document.querySelector("#caption").textContent.includes(nativeState),`${code} shows ${nativeState}`)
+    w.receive("screen",JSON.stringify({stage:"manual"}))
     console.log(`${code}: routed to ${expectedState} and announced in ${code}`)
     w.close()
   }

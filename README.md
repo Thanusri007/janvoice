@@ -29,7 +29,7 @@ This repository contains the native Android application, a responsive download w
 | See the actual portal | A separate Android WebView displays the website in a desktop-style, 16:9 viewing area. |
 | Fill supported fields by voice | Recognized field adapters connect spoken answers to the current field, with review and correction. |
 | Use native Android permissions | Location is requested at startup; microphone permission is requested on the first mic tap. Android controls the buttons and choices. |
-| Reuse a phone number | A system picker can offer a SIM-associated number for a phone field. The user chooses it and confirms before JanVoice fills it. |
+| Reuse a phone number | A system picker can offer a SIM-associated number for a phone field. Choosing it fills the field directly; the user can check it on the portal before continuing. |
 | Speak numbers and dates | Supports incremental entry, correction, and date validation; spoken-number coverage varies by language. |
 | Skip an optional middle name | Understands supported phrases meaning no middle name, without skipping required fields. |
 | Confirm names and places | Review spelling and the intended state before continuing. |
@@ -222,7 +222,7 @@ Directory sources: [portals.py](backend/app/agent/portals.py) and Android additi
 ## Privacy and user control
 
 - Local Android speech processing does not require a paid transcription API. Device speech services and installed voices have their own behavior and availability.
-- Foreground location uses Android's native permission dialog at startup. Microphone permission uses the native dialog on the first mic tap. JanVoice does not request access to the contacts list. The optional Google Play services Phone Number Hint picker offers SIM-associated numbers without a contacts permission; the user selects or cancels, then confirms the number before it is entered. A SIM number may be unavailable or outdated.
+- Foreground location uses Android's native permission dialog at startup. Microphone permission uses the native dialog on the first mic tap. JanVoice does not request access to the contacts list. The optional Google Play services Phone Number Hint picker offers SIM-associated numbers without a contacts permission; selecting a number fills the phone field directly. A SIM number may be unavailable or outdated, so check the portal field before continuing.
 - Details entered into a government form go to that portal. Google sign-in is a separate Firebase connection.
 - Profile and receipt metadata are encrypted locally. Selected documents remain subject to Android file permissions and the original file's storage.
 - OTPs, CAPTCHA, login, payments, and final confirmations remain manual; the app does not bypass portal security.

@@ -647,10 +647,9 @@ function acceptPhoneHint(value:string){
     return
   }
   key="mobile";pending=digits;partial=""
-  const message=c.label("mobile").replace(/:$/,"")+" · "+g.approve
-  step("review",message,c.fill,()=>command("fill","mobile",digits),g.retry,()=>{pending="";screen({stage:"field",key:"mobile"})},false)
+  command("fill","mobile",digits)
   text("heard","••••••"+digits.slice(-4))
-  say(g.approve)
+  say(g.filled)
 }
 const tools=createTools({
  send,lang:()=>lang,practice:()=>practice>=0,values:()=>answers,guide,

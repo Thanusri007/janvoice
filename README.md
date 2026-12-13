@@ -28,6 +28,8 @@ This repository contains the native Android application, a responsive download w
 | Choose a familiar language | Eight language editions, localized prompts, and spoken responses where a device voice is available. |
 | See the actual portal | A separate Android WebView displays the website in a desktop-style, 16:9 viewing area. |
 | Fill supported fields by voice | Recognized field adapters connect spoken answers to the current field, with review and correction. |
+| Start with Android permissions | Android’s own microphone and location permission dialogs are requested when the app starts; Android controls the buttons and choices. |
+| Reuse a phone number | A system picker can offer a SIM-associated number for a phone field. The user chooses it and confirms before JanVoice fills it. |
 | Speak numbers and dates | Supports incremental entry, correction, and date validation; spoken-number coverage varies by language. |
 | Skip an optional middle name | Understands supported phrases meaning no middle name, without skipping required fields. |
 | Confirm names and places | Review spelling and the intended state before continuing. |
@@ -144,7 +146,7 @@ All eight languages are part of the product scope. Every language needs the same
 
 ## Civic complaints
 
-For a civic complaint, JanVoice identifies the issue, requests location for this flow, and opens a location-matched authority channel. A portal opening is not a filed complaint. JanVoice shows a filed status only when the authority page visibly returns an acknowledgment and reference number. Citizens handle CAPTCHA, OTP, account login, and final submission.
+For a civic complaint, Android requests foreground location permission at app startup. JanVoice uses a location fix to choose a likely authority channel. A portal opening is not a filed complaint. JanVoice shows a filed status only when the authority page visibly returns an acknowledgment and reference number. Citizens handle CAPTCHA, OTP, account login, and final submission.
 
 ### Issue categories
 
@@ -170,11 +172,11 @@ For a civic complaint, JanVoice identifies the issue, requests location for this
 | Other Telangana locations | [Prajavani](https://prajavani.cgg.gov.in/) | State grievance portal; check that the relevant department accepts the issue. |
 | Haryana urban bodies | [e-Samadhan](https://grs.ulbharyana.gov.in/) | State ULB grievance portal; sign-in or phone verification may be required. |
 | Chennai / GCC | [Greater Chennai Corporation](https://erp.chennaicorporation.gov.in/pgr/citizen/BeforeReg.do) | Complaint registration begins with mobile OTP verification. |
-| Chhattisgarh urban bodies | [NIDAAN 1100](https://nidaan.cg.gov.in/website/) | State urban grievance portal; follow its registration requirements. |
+| Chhattisgarh urban bodies | [NIDAAN 1100](https://nidaan.cg.gov.in/website/) · [citizen manual](https://nidaan.cg.gov.in/website/assets/documents/NIDAAN-1100-CITIZEN-USER-MANUAL-EN.pdf) | Manual documents a Guest User route without account creation. It does not guarantee later steps are OTP-free. |
 | Telangana electricity | [TGSPDCL](https://tgspdclwebportal.tgsouthernpower.org/) / [TGNPDCL](https://tgnpdcl.com/) | Route depends on the distribution district; verify the utility jurisdiction on the portal. |
 | Other locations | No local channel confirmed in JanVoice's current routing set | CPGRAMS is a central-government channel, not a confirmed municipal filing route. Do not treat a fallback portal as a local ticket. |
 
-No common public API was found for direct filing across Indian municipalities. These links offer different levels of access: AP has a documented guest route, Odisha offers phone-assisted registration, Dhanbad has a direct form on a non-government host that needs extra verification, and some other portals require phone OTP or login.
+No common public API was found for direct filing across Indian municipalities. Andhra Pradesh PGRS and Chhattisgarh NIDAAN document guest routes without account creation, but that does not guarantee every later step avoids OTP or CAPTCHA. Odisha offers phone-assisted registration, while Dhanbad has a direct form on a non-government host that needs extra verification. Other portals may require phone OTP or login.
 
 ## Service directory
 
@@ -220,6 +222,7 @@ Directory sources: [portals.py](backend/app/agent/portals.py) and Android additi
 ## Privacy and user control
 
 - Local Android speech processing does not require a paid transcription API. Device speech services and installed voices have their own behavior and availability.
+- Microphone and foreground location use Android's native permission dialogs at startup. JanVoice does not request access to the contacts list. The optional Google Play services Phone Number Hint picker offers SIM-associated numbers without a contacts permission; the user selects or cancels, then confirms the number before it is entered. A SIM number may be unavailable or outdated.
 - Details entered into a government form go to that portal. Google sign-in is a separate Firebase connection.
 - Profile and receipt metadata are encrypted locally. Selected documents remain subject to Android file permissions and the original file's storage.
 - OTPs, CAPTCHA, login, payments, and final confirmations remain manual; the app does not bypass portal security.

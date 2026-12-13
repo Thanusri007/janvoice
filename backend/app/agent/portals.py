@@ -102,7 +102,7 @@ SERVICES = {
     "civic-odisha": Service("Odisha Sahar Sathi · Urban grievance", "ఒడిశా సహర్ సాథీ ఫిర్యాదు", "https://saharsathi.odisha.gov.in/",
         "Odisha Housing and Urban Development Department portal for urban civic complaints. Open Lodge Complaint and follow the page's requirements.", "ఒడిశా పట్టణ పౌర ఫిర్యాదుల పోర్టల్. Lodge Complaint ఎంచుకుని పేజీలోని సూచనలు అనుసరించండి."),
     "civic-chhattisgarh": Service("Chhattisgarh NIDAAN 1100 · Civic grievance", "ఛత్తీస్‌గఢ్ నిదాన్ 1100", "https://nidaan.cg.gov.in/website/",
-        "Official NIDAAN 1100 urban grievance portal. Follow its complaint registration and phone verification steps.", "అధికారిక నిదాన్ 1100 పట్టణ ఫిర్యాదు పోర్టల్. నమోదు, ఫోన్ ధృవీకరణ దశలను అనుసరించండి."),
+        "Official NIDAAN 1100 urban grievance portal. Its citizen manual documents a Guest User complaint route without account creation. Later verification requirements may vary; enter OTPs and complete CAPTCHA yourself.", "అధికారిక నిదాన్ 1100 పట్టణ ఫిర్యాదు పోర్టల్. పౌరుల మార్గదర్శిని ఖాతా సృష్టించకుండా Guest User ఫిర్యాదు మార్గాన్ని చూపుతుంది. తర్వాతి ధృవీకరణ అవసరాలు మారవచ్చు; OTP, CAPTCHAలను మీరే నమోదు చేయండి."),
     "civic-south-power": Service("TGSPDCL · Consumer grievances", "దక్షిణ తెలంగాణ విద్యుత్ ఫిర్యాదు", "https://tgspdclwebportal.tgsouthernpower.org/",
         "Official TGSPDCL consumer portal for the southern distribution area. Check jurisdiction and consumer details before filing.", "దక్షిణ విద్యుత్ పంపిణీ ప్రాంతానికి అధికారిక TGSPDCL పోర్టల్. ఫైల్ చేయడానికి ముందు పరిధి, వినియోగదారు వివరాలు సరిచూడండి."),
     "civic-north-power": Service("TGNPDCL · Consumer grievance portal", "ఉత్తర తెలంగాణ విద్యుత్ ఫిర్యాదు", "https://tgnpdcl.com/",

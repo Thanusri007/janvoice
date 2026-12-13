@@ -11,6 +11,8 @@ import android.speech.tts.TextToSpeech;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
+import com.google.android.gms.auth.api.identity.GetPhoneNumberHintIntentRequest;
+import com.google.android.gms.auth.api.identity.Identity;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +42,7 @@ public final class MainActivity extends Activity {
         public void onLost(android.net.Network n){ui.post(()->event("network","off"));}
     };
     private boolean remembered,permissionPending;
+    private boolean phoneHintPending;
     private boolean locating,locationPermissionPending;
     private int locationGeneration;
     private LocationManager locationManager;
@@ -123,6 +126,15 @@ public final class MainActivity extends Activity {
             if(pendingPrompt!=null)speak(pendingLocale,pendingPrompt);
         }));
         shell.loadUrl("file:///android_asset/index.html");
+        requestStartupPermissions();
+    }
+    private void requestStartupPermissions(){
+        ArrayList<String> missing=new ArrayList<>();
+        for(String permission:new String[]{android.Manifest.permission.RECORD_AUDIO,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION}){
+            if(checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
+        }
+        if(!missing.isEmpty())requestPermissions(missing.toArray(new String[0]),3);
     }
     private void configure(WebView w){
         WebSettings s=w.getSettings();
@@ -224,7 +236,9 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
-        if(code==2){
+        if(code==3){
+            return;
+        }else if(code==2){
             locationPermissionPending=false;
             if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
@@ -245,6 +259,18 @@ public final class MainActivity extends Activity {
             return;
         }
         startLocation();
+    }
+    private void phoneHint(){
+        if(phoneHintPending)return;
+        phoneHintPending=true;
+        GetPhoneNumberHintIntentRequest request=GetPhoneNumberHintIntentRequest.builder().build();
+        Identity.getSignInClient(this).getPhoneNumberHintIntent(request)
+            .addOnSuccessListener(pending->{
+                if(isDestroyed()){phoneHintPending=false;return;}
+                try{startIntentSenderForResult(pending.getIntentSender(),75,null,0,0,0);}
+                catch(Exception error){phoneHintPending=false;event("phoneHint","");}
+            })
+            .addOnFailureListener(error->{phoneHintPending=false;event("phoneHint","");});
     }
     private void startLocation(){
         if(locating||isDestroyed())return;
@@ -351,6 +377,7 @@ public final class MainActivity extends Activity {
                     case "forget":if(portal==null)account.remove(a);break;
                     case "language":cancel();language=a;deviceSpeech.prepare(a);break;
                     case "locate":locate();break;
+                    case "phoneHint":phoneHint();break;
                     case "settings":
                         try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ignored){}
@@ -533,6 +560,17 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         if(personal.result(code,result,data))return;
+        if(code==75){
+            phoneHintPending=false;
+            if(result==RESULT_OK&&data!=null){
+                try{
+                    String number=Identity.getSignInClient(this).getPhoneNumberFromIntent(data);
+                    event("phoneHint",number==null?"":number);
+                }
+                catch(Exception error){event("phoneHint","");}
+            }
+            return;
+        }
         if(code!=74||fileResult==null)return;
         ValueCallback<Uri[]> cb=fileResult;fileResult=null;
         Uri uri=data!=null?data.getData():null;

@@ -375,7 +375,10 @@ function screen(r:any){
     step("manual",message,c.read,inspect,c.show,()=>send("external"));return
   }
   if(selected.startsWith("civic-")&&r?.stage==="civicAuth"){
-    step("manual",civicCopy[lang].auth,c.read,inspect,c.show,()=>send("external"));return
+    const usePhone={en:"Use my SIM number",te:"నా సిమ్ నంబర్ వాడండి",hi:"मेरे SIM का नंबर लें",mr:"माझा SIM नंबर वापरा",ta:"என் SIM எண்ணைப் பயன்படுத்து",kn:"ನನ್ನ SIM ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಿ",ml:"എന്റെ SIM നമ്പർ ഉപയോഗിക്കുക",gu:"મારો SIM નંબર વાપરો"}
+    if(r.mobile)step("manual",civicCopy[lang].auth,usePhone[lang],()=>send("phoneHint"),c.read,inspect)
+    else step("manual",civicCopy[lang].auth,c.read,inspect,c.show,()=>send("external"))
+    return
   }
   if(selected.startsWith("civic-")&&r?.stage==="civicEntry"){
     const apGuest:Record<string,string>={
@@ -402,7 +405,18 @@ function screen(r:any){
     if(selected==="civic-odisha"){
       step("manual",odishaHelp[lang],odishaCall[lang],()=>send("dial","1929"),c.read,inspect);return
     }
-    step("manual",selected==="civic-ap"?apGuest[lang]:civicCopy[lang].entry,c.read,inspect,c.show,()=>send("external"));return
+    const nidaanGuest:Record<string,string>={
+      en:"Choose Guest User / Register Complaint on the official NIDAAN portal. Its citizen manual documents a guest route without account creation. It does not promise every later step is OTP-free; if asked, handle the verification yourself.",
+      te:"అధికారిక NIDAAN పోర్టల్‌లో Guest User / Register Complaint ఎంచుకోండి. పౌరుల మార్గదర్శిని ఖాతా సృష్టించకుండా గెస్ట్ మార్గాన్ని చూపుతుంది. తర్వాతి దశల్లో OTP ఉండదని హామీ లేదు; అడిగితే ధృవీకరణను మీరే చేయండి.",
+      hi:"आधिकारिक NIDAAN पोर्टल पर Guest User / Register Complaint चुनें। नागरिक पुस्तिका बिना खाता बनाए अतिथि मार्ग बताती है। आगे OTP न आने की गारंटी नहीं; माँगे जाने पर सत्यापन स्वयं करें।",
+      mr:"अधिकृत NIDAAN पोर्टलवर Guest User / Register Complaint निवडा. नागरिक पुस्तिकेत खाते न बनवता अतिथी मार्ग दिला आहे. पुढे OTP नसेल याची हमी नाही; मागितल्यास पडताळणी स्वतः करा.",
+      ta:"அதிகாரப்பூர்வ NIDAAN தளத்தில் Guest User / Register Complaint என்பதைத் தேர்ந்தெடுக்கவும். கணக்கு உருவாக்காமல் விருந்தினர் வழி இருப்பதாக குடிமக்கள் கையேடு கூறுகிறது. அடுத்த படிகளில் OTP வராது என உறுதி இல்லை; கேட்டால் நீங்களே சரிபார்க்கவும்.",
+      kn:"ಅಧಿಕೃತ NIDAAN ಪೋರ್ಟಲ್‌ನಲ್ಲಿ Guest User / Register Complaint ಆಯ್ಕೆಮಾಡಿ. ಖಾತೆ ರಚಿಸದೆ ಅತಿಥಿ ಮಾರ್ಗವಿದೆ ಎಂದು ನಾಗರಿಕರ ಕೈಪಿಡಿ ತಿಳಿಸುತ್ತದೆ. ಮುಂದಿನ ಹಂತಗಳಲ್ಲಿ OTP ಇರುವುದಿಲ್ಲ ಎಂಬ ಖಾತರಿ ಇಲ್ಲ; ಕೇಳಿದರೆ ನೀವೇ ಪರಿಶೀಲಿಸಿ.",
+      ml:"ഔദ്യോഗിക NIDAAN പോർട്ടലിൽ Guest User / Register Complaint തിരഞ്ഞെടുക്കുക. അക്കൗണ്ട് സൃഷ്ടിക്കാതെ അതിഥി മാർഗം ഉണ്ടെന്ന് പൗര മാർഗ്ഗനിർദ്ദേശം പറയുന്നു. തുടർന്നുള്ള ഘട്ടങ്ങളിൽ OTP ഉണ്ടാകില്ലെന്ന് ഉറപ്പില്ല; ചോദിച്ചാൽ നിങ്ങൾ തന്നെ പരിശോധിക്കുക.",
+      gu:"સત્તાવાર NIDAAN પોર્ટલમાં Guest User / Register Complaint પસંદ કરો. નાગરિક માર્ગદર્શિકા ખાતું બનાવ્યા વિના મહેમાન માર્ગ બતાવે છે. આગળ OTP નહીં આવે તેની ખાતરી નથી; પૂછાય તો ચકાસણી તમે જાતે કરો."
+    }
+    const entryMessage=selected==="civic-ap"?apGuest[lang]:selected==="civic-chhattisgarh"&&r.guest?nidaanGuest[lang]:civicCopy[lang].entry
+    step("manual",entryMessage,c.read,inspect,c.show,()=>send("external"));return
   }
   if(r?.stage==="setup"){
     step("setup",l[4],c.next,()=>command("setup"),c.read,inspect);return
@@ -414,7 +428,8 @@ function screen(r:any){
     const requiredMiddle=key==="middle"&&r.required
     const ask=requiredMiddle?(lang==="te"?"ఈ ఫారంలో మధ్య పేరు తప్పనిసరి. పేజీలో వివరాలు సరిచూడండి.":lang==="en"?"This form requires a middle name. Check the field on the page.":c.label(key)):question
     const dateHint="పుట్టిన తేదీ చెప్పండి. రోజు, నెల, సంవత్సరం కలిపి ఎనిమిది అంకెలు చెప్పండి. ఒక్కో అంకెకు మైక్ మళ్లీ నొక్కవచ్చు."
-    step("field",(r.stage==="invalid"?c.invalid+" ":"")+(key==="dob"&&lang==="te"?dateHint:ask),c.read,inspect,requiredMiddle?"":c.skip,()=>command("skip",key))
+    const usePhone={en:"Use my SIM number",te:"నా సిమ్ నంబర్ వాడండి",hi:"मेरे SIM का नंबर लें",mr:"माझा SIM नंबर वापरा",ta:"என் SIM எண்ணைப் பயன்படுத்து",kn:"ನನ್ನ SIM ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಿ",ml:"എന്റെ SIM നമ്പർ ഉപയോഗിക്കുക",gu:"મારો SIM નંબર વાપરો"}
+    step("field",(r.stage==="invalid"?c.invalid+" ":"")+(key==="dob"&&lang==="te"?dateHint:ask),key==="mobile"?usePhone[lang]:c.read,key==="mobile"?()=>send("phoneHint"):inspect,requiredMiddle?"":c.skip,()=>command("skip",key))
     return
   }
   const cookies={te:"కుకీల గురించి అడుగుతోంది. పేజీ పెద్దగా చూడటానికి ⛶ నొక్కండి. మీకు నచ్చిన ఎంపికను నొక్కండి.",en:"Choose your cookie preferences on the page. Tap ⛶ for a larger view.",hi:"पेज बड़ा करने के लिए ⛶ दबाएँ और कुकी विकल्प चुनें।",mr:"पान मोठे करण्यासाठी ⛶ दाबा आणि कुकी पर्याय निवडा.",kn:"ಪುಟ ದೊಡ್ಡದಾಗಿಸಲು ⛶ ಒತ್ತಿ ಮತ್ತು ಕುಕೀ ಆಯ್ಕೆ ಮಾಡಿ.",ta:"பக்கத்தை பெரிதாக்க ⛶ அழுத்தி குக்கிகளைத் தேர்வு செய்யவும்.",ml:"പേജ് വലുതാക്കാൻ ⛶ അമർത്തി കുക്കികൾ തിരഞ്ഞെടുക്കുക.",gu:"પાનું મોટું કરવા ⛶ દબાવો અને કુકી પસંદ કરો."}
@@ -622,6 +637,21 @@ function guide(){
   if(phase==="problem")return c.ask+" "+(lang==="te"?"మళ్లీ చెప్పు, వెనక్కి, వివరాలు చదువు, పాన్ స్థితి లేదా పాన్ సాధన అనవచ్చు.":lang==="en"?"Say repeat, go back, read summary, track PAN or practice PAN.":"")
   return prompt
 }
+function acceptPhoneHint(value:string){
+  let digits=value.replace(/\D/g,"")
+  if(digits.length===12&&digits.startsWith("91"))digits=digits.slice(2)
+  if(!/^[6-9]\d{9}$/.test(digits)){
+    if(phase==="manual"&&seen.startsWith("civicAuth/")){
+      key="mobile";screen({stage:"field",key:"mobile"})
+    }else if(phase==="field"&&key==="mobile")say(g.retry)
+    return
+  }
+  key="mobile";pending=digits;partial=""
+  const message=c.label("mobile").replace(/:$/,"")+" · "+g.approve
+  step("review",message,c.fill,()=>command("fill","mobile",digits),g.retry,()=>{pending="";screen({stage:"field",key:"mobile"})},false)
+  text("heard","••••••"+digits.slice(-4))
+  say(g.approve)
+}
 const tools=createTools({
  send,lang:()=>lang,practice:()=>practice>=0,values:()=>answers,guide,
  field:()=>phase==="field"?key:null,label:(k:Field)=>c.label(k),
@@ -679,6 +709,7 @@ window.setInterval(()=>{
       }catch{civicLocationError()}
       break
     }
+    case "phoneHint":if(data)acceptPhoneHint(data);else if(phase==="manual"&&seen.startsWith("civicAuth/")){key="mobile";screen({stage:"field",key:"mobile"})}else if(phase==="field"&&key==="mobile")say(g.retry);break
     case "resume":paused=false;noVoice=false;position();refresh();if(phase==="manual")send("watch");break
     case "suspended":paused=true;listening=thinking=false;refresh();break
     case "denied":denied=true;listening=thinking=false;refresh();say(g.denied);break

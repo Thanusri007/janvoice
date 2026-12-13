@@ -80,11 +80,33 @@
     const complaintLink=all("a,button,input[type=button]").some(e=>/complaint|grievance/i.test((e.textContent||e.value||"").trim()))
     const hasForm=all("form").some(form=>form.querySelectorAll("input:not([type=hidden]),select,textarea").length>=2)
     if(id==="civic-ap"&&location.hostname==="pgrs.ap.gov.in"&&!hasForm&&/register grievance/i.test(bodyText))return {stage:"civicEntry",guest:true}
+    const phoneFields=controls.filter(e=>["tel","text","number"].includes(e.type)&&
+      /mobile|phone|telephone|contact number/i.test(marker(e))&&
+      !/otp|one.time|password|passcode|captcha|security|pin|account|login|username/i.test(marker(e))&&
+      !e.readOnly)
+    const fillCivicMobile=(inputs,number)=>{
+      if(inputs.length!==1||!/^[6-9]\d{9}$/.test(number||""))return guide("manual")
+      const e=inputs[0]
+      if(e.value.trim()||e.disabled||e.readOnly||e.closest("[hidden],[inert]"))return guide("manual")
+      if(e.form&&new URL(e.form.action||location.href,location.href).origin!==origin)return guide("manual")
+      const proto=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype
+      Object.getOwnPropertyDescriptor(proto,"value").set.call(e,number)
+      for(const type of ["input","change","blur"])e.dispatchEvent(new Event(type,{bubbles:true}))
+      if(e.value!==number||!e.validity.valid){Object.getOwnPropertyDescriptor(proto,"value").set.call(e,"");return guide("manual")}
+      e.dataset.jvFilled="1";e.scrollIntoView({block:"center"});return {stage:"filled",key:"mobile"}
+    }
     const directForm=hasForm&&complaintHeading
-    if(directForm&&authRequired)return {stage:"civicAuth"}
+    if(directForm&&authRequired){
+      if(action==="fill"&&field==="mobile")return fillCivicMobile(phoneFields,value)
+      return {stage:"civicAuth",mobile:phoneFields.length===1}
+    }
     if(directForm)return {stage:"civicForm",noLogin:id==="civic-dhanbad"}
-    if(authRequired&&complaintHeading)return {stage:"civicAuth"}
-    if(complaintLink)return {stage:"civicEntry"}
+    if(authRequired&&complaintHeading){
+      if(action==="fill"&&field==="mobile")return fillCivicMobile(phoneFields,value)
+      return {stage:"civicAuth",mobile:phoneFields.length===1}
+    }
+    if(complaintLink)return {stage:"civicEntry",guest:id==="civic-chhattisgarh"}
+    if(id==="civic-chhattisgarh"&&/guest\s*user|register\s*(?:a\s*)?complaint/i.test(bodyText))return {stage:"civicEntry",guest:true}
   }
   if(has(/otp|one.time|verification.?code|auth.?code/i))return guide("otp")
   if(has(/cvv|cc-|card.?number|upi.?pin|netbanking/i) || /\/payment/i.test(location.pathname))return guide("payment")

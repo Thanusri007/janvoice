@@ -15,7 +15,7 @@ final class DeviceSpeech implements RecognitionListener {
     private Activity host;
     private String language="";
     private int revision;
-    private Consumer<String> done;
+    private Consumer<List<String>> done;
     private final Runnable timeout=()->finish("",true);
     private Intent request(){
         return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -48,12 +48,18 @@ final class DeviceSpeech implements RecognitionListener {
             });
         }catch(RuntimeException ignored){available=false;}
     }
-    boolean start(String selected,Consumer<String> callback){
+    boolean start(String selected,String task,Consumer<List<String>> callback){
         if(!selected.equals(language)){prepare(selected);return false;}
         if(!available||engine==null)return false;
         try{
             done=callback;
-            engine.startListening(request());
+            Intent intent=request();
+            if("state".equals(task) && Build.VERSION.SDK_INT>=33){
+                ArrayList<String> hints=new ArrayList<>(Arrays.asList("Telangana","Andhra Pradesh"));
+                if("te".equals(language))Collections.addAll(hints,"తెలంగాణ","ఆంధ్రప్రదేశ్");
+                if("te".equals(language))intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,hints);
+            }
+            engine.startListening(intent);
             main.postDelayed(timeout,25000);
             return true;
         }catch(RuntimeException ex){done=null;available=false;return false;}
@@ -72,8 +78,9 @@ final class DeviceSpeech implements RecognitionListener {
         if(engine!=null)try{engine.destroy();}catch(RuntimeException ignored){}
         engine=null;
     }
-    private void finish(String result,boolean failed){
-        Consumer<String> callback=done;
+    private void finish(String result,boolean failed){finishOptions(Collections.singletonList(result),failed);}
+    private void finishOptions(List<String> result,boolean failed){
+        Consumer<List<String>> callback=done;
         if(callback==null)return;
         main.removeCallbacks(timeout);
         done=null;
@@ -83,8 +90,9 @@ final class DeviceSpeech implements RecognitionListener {
     public void onResults(Bundle bundle){
         if(bundle==null){finish("",true);return;}
         List<String> options=bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        String first=options==null||options.isEmpty()?null:options.get(0);
-        finish(first==null?"":first,false);
+        if(options==null){finish("",false);return;}
+        options.removeAll(Collections.singleton(null));
+        finishOptions(options,false);
     }
     public void onError(int code){finish("",code!=SpeechRecognizer.ERROR_NO_MATCH&&code!=SpeechRecognizer.ERROR_SPEECH_TIMEOUT);}
     public void onReadyForSpeech(Bundle b){}

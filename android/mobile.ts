@@ -374,16 +374,21 @@ function chooseState(question:string,heard:string){
 const clean=(s:string)=>s.normalize().toLowerCase().replace(/[\s.,!?।\u200c\u200d-]/g,"")
 function stateOf(s:string){
   const value=clean(s.replace(/\p{Script=Latin}+/gu,w=>w.normalize("NFD").replace(/\p{M}/gu,"")))
-    .replace(/th?el[ae]n[gk]ha?nna|th?el[ae]ngh?ana+a?/g,"telangana")
+    .replace(/th?[ei]l+[aei]+n+[gk]h?[a]+n+[a]+|telengana|telangan$|తెల[ం౦]గ[ా]?న[ా]?|తెల[ం౦]గణ[ా]?|తెలంగాణా|तेलंगाना|तेलंगणा/g,"telangana")
     .replace(/a+ndh?ra+prad[eai]+sh/g,"andhrapradesh")
   const aliases={தமிழ்நாடு:"Tamil Nadu",ಕರ್ನಾಟಕ:"Karnataka",കേരളം:"Kerala",ગુજરાત:"Gujarat",ಆಂಧ್ರಪ್ರದೇಶ:"Andhra Pradesh","ஆந்திரப் பிரதேசம்":"Andhra Pradesh",तेलंगाना:"Telangana",महाराष्ट्र:"Maharashtra",மகாராஷ்டிரா:"Maharashtra",ಮಹಾರಾಷ್ಟ್ರ:"Maharashtra",മഹാരാഷ്ട്ര:"Maharashtra",મહારાષ્ટ્ર:"Maharashtra",ap:"Andhra Pradesh",ts:"Telangana",tg:"Telangana",up:"Uttar Pradesh",mp:"Madhya Pradesh",ఆంధ్ర:"Andhra Pradesh",తెలంగాన:"Telangana",తెలంగాణా:"Telangana",orissa:"Odisha"}
   if(Object.prototype.hasOwnProperty.call(aliases,value))return aliases[value]
   const options=states.filter(row=>row.some(a=>value.includes(clean(a))))
+  if(/^(?:andhra|aandhra|andrapradesh|ఆంద్ర|ఆంధ్రప్రదేశ్|ఆంధ్రప్రదేష్)$/.test(value))return "Andhra Pradesh"
   return options.length===1?options[0][0]:""
 }
 function openPortal(input:string){
   region=stateOf(input)
-  if(!region){if(lang==="te"){retry();return}step("state",g.retry+" "+l[0]);text("heard",input);return}
+  if(!region){
+    if(lang==="te")chooseState(g.retry+" "+l[0],input)
+    else {step("state",g.retry+" "+l[0]);text("heard",input)}
+    return
+  }
   routeAnnouncement=stateAnnouncement[lang].replace("{state}",localizedState(region))
   selected=context[0]
   if(context.includes("india")||["telangana","andhra","prajavani","grievance"].includes(selected)){
@@ -402,16 +407,37 @@ function launch(){
   text("host",new URL(service.url).host)
   send("open",selected,region);position()
   step("loading",c.open+"…","",()=>{},"",()=>{},false)
-  loadTimer=window.setTimeout(slowPortal,45000)
+  loadTimer=window.setTimeout(slowPortal,18000)
 }
 function slowPortal(){
   if(!selected||closing)return
-  step("manual",c.open+"…",c.read,inspect,c.show,()=>send("external"))
+  step("manual",c.open+"…",registryCopy(lang).retry,launch,c.show,()=>send("external"))
 }
 function unavailable(reason=""){
   if(!selected||closing)return
   clearTimeout(loadTimer)
+  clearTimeout(screenTimer)
   routeAnnouncement="";show("portal",false);send("hidePortal");
+  const networkFailure=["WebView -2","WebView -6","WebView -8"].includes(reason)
+  if(networkFailure){
+    const messages={
+      en:"Couldn’t reach the website. Check Wi-Fi or mobile data, then try again.",
+      te:"వెబ్‌సైట్‌కి కనెక్ట్ కాలేదు. Wi-Fi లేదా మొబైల్ డేటా చెక్ చేసి మళ్లీ ట్రై చేయండి.",
+      hi:"वेबसाइट नहीं खुली। वाई-फ़ाई या मोबाइल डेटा जाँचकर फिर कोशिश करें।",
+      kn:"ವೆಬ್‌ಸೈಟ್ ಸಂಪರ್ಕ ಸಿಗಲಿಲ್ಲ. ವೈಫೈ ಅಥವಾ ಮೊಬೈಲ್ ಡೇಟಾ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      mr:"वेबसाइट उघडली नाही. वायफाय किंवा मोबाइल डेटा तपासून पुन्हा प्रयत्न करा.",
+      gu:"સાઇટ સાથે જોડાણ થયું નથી. વાઇફાઇ કે મોબાઇલ ડેટા તપાસીને ફરી પ્રયાસ કરો.",
+      ta:"தளத்தைத் திறக்க முடியவில்லை. வைஃபை அல்லது மொபைல் டேட்டாவைச் சரிபார்த்து மீண்டும் முயலவும்.",
+      ml:"സൈറ്റ് തുറന്നില്ല. വൈഫൈ അല്ലെങ്കിൽ മൊബൈൽ ഡാറ്റ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക."
+    }
+    step("error",messages[lang],registryCopy(lang).retry,launch,c.show,()=>send("external"))
+    text("heard",new URL(services[selected].url).host+" · "+reason)
+    const internet=document.createElement("button")
+    internet.textContent="Wi-Fi / Mobile data"
+    internet.onclick=()=>send("internetSettings")
+    $("complaintsList").append(internet)
+    return
+  }
   const uidai=lang==="te"&&selected==="download"
   step("error",uidai?"Aadhaar download అర్థమైంది, కానీ myAadhaar page open కాలేదు. మళ్లీ try చేయండి లేదా browser లో తెరవండి.":c.blocked,registryCopy(lang).retry,launch,c.show,()=>send("external"))
   if(reason)text("heard",new URL(services[selected].url).host+" · "+reason)
@@ -461,6 +487,14 @@ function screen(r:any){
   }
   if(r?.stage==="refresh"){
     screenTimer=window.setTimeout(inspect,300);return
+  }
+  if(selected==="driving" && r?.stage==="drivingHome"){
+    const menu={en:"Choose Driving Licence or Learner Licence from the menu.",te:"మెనూలో Driving Licence లేదా Learner Licence ఎంచుకోండి.",hi:"मेन्यू में Driving Licence या Learner Licence चुनें।",kn:"ಮೆನುವಿನಲ್ಲಿ Driving Licence ಅಥವಾ Learner Licence ಆಯ್ಕೆಮಾಡಿ.",ta:"மெனுவில் Driving Licence அல்லது Learner Licence தேர்வு செய்யவும்.",ml:"മെനുവിൽ Driving Licence അല്ലെങ്കിൽ Learner Licence തിരഞ്ഞെടുക്കുക.",mr:"मेनूमधून Driving Licence किंवा Learner Licence निवडा.",gu:"મેનુમાં Driving Licence અથવા Learner Licence પસંદ કરો."}
+    step("manual",localizedState(region)+" · "+menu[lang],c.read,inspect,c.show,()=>send("external"));return
+  }
+  if(selected==="download" && r?.stage==="uidaiDownload"){
+    const guide={en:"Enter your ID and CAPTCHA on myAadhaar. Enter the OTP there yourself.",te:"myAadhaar పేజీలో మీ ID, CAPTCHA ఎంటర్ చేయండి. OTP వస్తే అక్కడే మీరే టైప్ చేయండి.",hi:"myAadhaar पर अपनी ID और CAPTCHA भरें। OTP वहीं खुद डालें।",kn:"myAadhaar ಪುಟದಲ್ಲಿ ನಿಮ್ಮ ID ಮತ್ತು CAPTCHA ನಮೂದಿಸಿ. OTP ಅಲ್ಲಿಯೇ ನೀವೇ ಹಾಕಿ.",ta:"myAadhaar பக்கத்தில் உங்கள் ID மற்றும் CAPTCHA உள்ளிடவும். OTP ஐ அங்கே நீங்களே உள்ளிடவும்.",ml:"myAadhaar പേജിൽ ID, CAPTCHA എന്നിവ നൽകുക. OTP അവിടെ നേരിട്ട് നൽകുക.",mr:"myAadhaar वर ID आणि CAPTCHA भरा. OTP तिथे स्वतः टाका.",gu:"myAadhaar પર ID અને CAPTCHA ભરો. OTP ત્યાં જાતે દાખલ કરો."}
+    step("manual",guide[lang],c.read,inspect,c.show,()=>send("external"));return
   }
   if(r?.stage==="uidaiHome"||r?.stage==="uidaiError"){
     const failed=r.stage==="uidaiError"
@@ -589,6 +623,7 @@ async function response(transcript:string){
     if(input===languageSupport[lang].undo||/^(?:వెనక్కి|చివరి అంకె తీసేయండి|తీసేయండి|undo|back|delete)$/i.test(input))return undoDigit()
   }
   if(!input)return retry()
+  if(phase==="state" && stateOf(input))return openPortal(input)
   if(lang==="te"){
     // Repeated decoder fragments and mixed-script noise are not field values.
     if(phase==="problem")input=input.replace(/(?:\uFFFD|(.{2,10})\1{3,}).*$/u,"").trim()
@@ -783,7 +818,7 @@ $("replay").onclick=()=>{if(!listening&&!thinking)say(speech)}
 window.setInterval(()=>{
   if(tools.open() || paused || !selected || listening||thinking || !["field","review","manual","setup","next"].includes(phase))return
   send("watch")
-},1800)
+},2400)
 ;(window as any).receive=(type:string,data:string)=>{
   if((!selected||closing)&&["loading","screen","watch","error"].includes(type))return
   if(["ocr","attached","scanCancel","personalError","saved","personal"].includes(type))return tools.event(type,data)
@@ -847,7 +882,20 @@ window.setInterval(()=>{
     case "back":end();break
     case "listening":thinking=false;listening=true;denied=false;refresh();break
     case "decoding":listening=false;thinking=true;refresh();break
+    case "modelError":thinking=listening=false;refresh();say(g.unavailable);text("status",g.unavailable);break
     case "idle":thinking=listening=false;refresh();break
+    case "stateOptions":{
+      if(phase!=="state")break
+      listening=thinking=false
+      refresh()
+      const options:string[]=JSON.parse(data)
+      const first=options[0]||""
+      const candidates=[...new Set(options.map(stateOf).filter(Boolean))]
+      const command=voiceCommand(first)||/^(yes|no|ok|continue|next|అవును|సరే|కాదు|కొనసాగించండి|नहीं|हाँ)$/i.test(first.trim())
+      const choice=first && !command && candidates.length===1 && !stateOf(first)?candidates[0]:first
+      response(choice).catch(retry)
+      break
+    }
     case "result":thinking=listening=false;refresh();if(editing())response(data).catch(retry);break
     case "error":if(selected)unavailable(data);break
     case "loading":{
@@ -855,7 +903,7 @@ window.setInterval(()=>{
       const announcement=routeAnnouncement
       routeAnnouncement=""
       step("loading",(announcement?announcement+" "+c.open:c.open)+"…","",()=>{},"",()=>{},!!announcement)
-      loadTimer=window.setTimeout(slowPortal,45000)
+      loadTimer=window.setTimeout(slowPortal,18000)
       break
     }
     case "screen":if(phase!=="error")screen(JSON.parse(data));break

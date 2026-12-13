@@ -42,7 +42,12 @@ assert.equal(epan().key,"aadhaar")
 const uidai=form('<div>Download Aadhaar</div>',"https://myaadhaar.uidai.gov.in/","download")
 assert.equal(uidai().stage,"uidaiHome")
 assert.equal(uidai("setup").stage,"refresh")
-count+=5
+const alternate=form('<div>Download Aadhaar</div>',"https://myaadhaarbeta.uidai.gov.in/","download")
+assert.equal(alternate().stage,"uidaiHome")
+assert.equal(form('<div>Download Aadhaar</div>',"https://example.org/","download")().stage,"manual")
+assert.equal(form('<h1>Download Aadhaar</h1>',"https://myaadhaarbeta.uidai.gov.in/genericDownloadAadhaar/en","download")().stage,"uidaiDownload")
+assert.equal(form('<h1>TRANSPORT DEPARTMENT, GOVERNMENT OF TELANGANA</h1>',"https://sarathi.parivahan.gov.in/sarathiservice/stateSelectBean.do","driving")().stage,"drivingHome")
+count+=9
 const dhanbad=form('<title>Online Complaint Registration - Dhanbad Municipal Corporation</title><h1>Dhanbad Municipal Corporation</h1><form><input name="applicant_name"><input name="mobile"><select name="category"></select><textarea name="description"></textarea><button type="submit">Submit Complaint</button></form>',"https://dmcdhanbad.com/online-complaint-eng","civic-dhanbad")
 assert.equal(dhanbad().stage,"civicForm")
 assert.equal(dhanbad().noLogin,true)

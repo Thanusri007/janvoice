@@ -50,11 +50,28 @@ async function run(){
     w.close()
   }
 
-  for(const [choice,expectedState] of [["Telangana","Telangana"],["Andhra Pradesh","Andhra Pradesh"]]){
+  for(const [choice,expectedState] of [["Telangana","Telangana"],["Andhra Pradesh","Andhra Pradesh"],["Telangāna","Telangana"],["तेलंगाना","Telangana"],["తెలంగాన","Telangana"],["Telengana","Telangana"]]){
     const {w,calls}=await create("te")
     w.receive("result","కొత్త పాన్");await sleep(20)
     w.receive("result",choice);await sleep(20)
     assert.ok(calls.some(([name,id,state])=>name==="open"&&id==="new"&&state===expectedState),`Telugu voice choice ${choice}`)
+    w.close()
+  }
+
+  {
+    const {w,calls}=await create("te")
+    w.receive("result","కొత్త పాన్");await sleep(20)
+    const choices=async (...values)=>{w.receive("stateOptions",JSON.stringify(values));await sleep(25)}
+    await choices("unclear","Telangana","Andhra Pradesh")
+    assert.equal(w.document.body.dataset.phase,"state")
+    await choices("continue","Telangana")
+    assert.ok(!calls.some(([name])=>name==="open"))
+    await choices("తెలంగా","తెలంగాణ","Telengana")
+    assert.ok(calls.some(([name,id,state])=>name==="open"&&state==="Telangana"))
+    w.receive("error","WebView -2")
+    assert.match(w.document.getElementById("heard").textContent,/WebView -2/)
+    w.document.querySelector("#complaintsList button").click()
+    assert.equal(calls.at(-1)[0],"internetSettings")
     w.close()
   }
 

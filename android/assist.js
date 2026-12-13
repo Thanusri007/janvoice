@@ -8,7 +8,8 @@
   const rule=(/*RULES*/)[id]
   if(!rule)return {stage:"manual"}
   const origin=new URL(location.href).origin
-  if(!rule.paths.some(path=>new URL(path).origin===origin))return {stage:"manual"}
+  const uidaiRedirect=origin==="https://myaadhaarbeta.uidai.gov.in"&&["download","pvc","update"].includes(id)
+  if(!uidaiRedirect&&!rule.paths.some(path=>new URL(path).origin===origin))return {stage:"manual"}
   if(!window.__janVoiceWatch){
     const watch={dirty:true,last:0}
     const flag=()=>{watch.dirty=true}
@@ -114,6 +115,8 @@
   }
   if(has(/otp|one.time|verification.?code|auth.?code/i))return guide("otp")
   if(has(/cvv|cc-|card.?number|upi.?pin|netbanking/i) || /\/payment/i.test(location.pathname))return guide("payment")
+  if(id==="download" && /^\/genericDownloadAadhaar\/en\/?$/i.test(location.pathname) &&
+      /download aadhaar/i.test(document.body.innerText))return guide("uidaiDownload")
   const captcha=has(/captcha|security.?code/i)||all('iframe[src*="captcha" i],img[src*="captcha" i],.g-recaptcha').length
   const login=all("input[type=password]").length
   if(all("input[type=file]").length)return guide("upload")
@@ -122,6 +125,8 @@
   if(all('[aria-invalid=true],.invalid-feedback,.field-validation-error,[role=alert]').some(e=>e.getAttribute("aria-invalid")==="true"||/invalid|required|incorrect|mandatory|failed|error/i.test(e.textContent)))return guide("validation")
   if(!civic&&all("h1,h2,h3,legend").some(e=>/acknowledg(e)?ment receipt|application submitted successfully/i.test(e.textContent)))return guide("receipt")
   if(all("h1,h2,h3,legend").some(e=>/review your application|preview application/i.test(e.textContent)))return guide("preview")
+  if(id==="driving" && location.pathname==="/sarathiservice/stateSelectBean.do" &&
+      /transport department/i.test(document.body.innerText) && document.body.innerText.toLowerCase().includes(state.toLowerCase()))return guide("drivingHome")
   const buttons=all("button,input[type=submit],input[type=button]").map(e=>(e.textContent||e.value||"").trim())
   const auth=/login|sign.?in|authenticate/i.test(location.pathname) || buttons.some(t=>/^(?:get|request|send|generate|resend)\s*(?:an\s*)?otp/i.test(t)) ||
     (buttons.some(t=>/^(?:log|sign)\s*in$/i.test(t)) && !has(/first.?name|last.?name|full.?name/i))

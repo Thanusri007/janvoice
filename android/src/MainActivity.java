@@ -58,16 +58,26 @@ public final class MainActivity extends Activity {
     private void fitPortal(){
         if(portal==null || !safe(portal.getUrl()) || layoutWidth<=0)return;
         float logical=layoutWidth/getResources().getDisplayMetrics().density;
-        int cssWidth=expanded?Math.max(easy?360:480,Math.round(logical)):1280;
+        int cssWidth=expanded?Math.max(easy?360:480,Math.round(logical)):(lowMemoryDevice?1024:1280);
         float zoom=logical/cssWidth;
         portal.evaluateJavascript("(()=>{if(!document.head)return;let m=document.querySelector('meta[name=viewport]');"+
             "if(!m){m=document.createElement('meta');m.name='viewport';document.head.append(m)}"+
-            "m.content='width="+cssWidth+", initial-scale="+zoom+", minimum-scale="+zoom+", maximum-scale=5, user-scalable=yes';"+
-            "requestAnimationFrame(()=>document.querySelector('[data-jv-field]')?.scrollIntoView({block:'center'}))})()",null);
+            "const target='width="+cssWidth+", initial-scale="+zoom+", minimum-scale="+zoom+", maximum-scale=5, user-scalable=yes';"+
+            "if(m.content===target)return;m.content=target;requestAnimationFrame(()=>document.querySelector('[data-jv-field]')?.scrollIntoView({block:'center'}))})()",null);
     }
     private JSONObject services;
     private String helper,service,entry,state,pendingLocale,pendingPrompt;
+    // Only the speech executor creates, uses and releases this pointer.
     private long model;
+    private boolean lowMemoryDevice;
+    private final Runnable discardSpeech = () -> {
+        if (!worker.isShutdown()) worker.execute(() -> {
+            if (model != 0) {
+                release(model);
+                model = 0;
+            }
+        });
+    };
     private boolean ttsReady,ttsFailed,foreground,loading,busy,loadFailed;
     private volatile int generation;
     private int page;
@@ -85,6 +95,10 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         deviceSpeech.init(this);
+        android.app.ActivityManager manager=getSystemService(android.app.ActivityManager.class);
+        android.app.ActivityManager.MemoryInfo memory=new android.app.ActivityManager.MemoryInfo();
+        manager.getMemoryInfo(memory);
+        lowMemoryDevice=manager.isLowRamDevice() || memory.totalMem<=4L*1024*1024*1024;
         easy=getPreferences(MODE_PRIVATE).getBoolean("easy",false);
         try {
             services=new JSONObject(asset("services.json"));
@@ -173,7 +187,7 @@ public final class MainActivity extends Activity {
         if(ttsReady&&!narration.isShutdown())narration.execute(()->voice.stop());
     }
     private void mic(String lang,String task){
-        if(busy||!foreground||model==0){event("idle","");return;}
+        if(busy||!foreground){event("idle","");return;}
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             pendingLocale=lang;
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},1);
@@ -181,24 +195,41 @@ public final class MainActivity extends Activity {
         }
         cancel();
         int id=generation;
-        if(deviceSpeech.start(lang,value->{if(id==generation&&foreground)event("result",value);})){
+        if(deviceSpeech.start(lang,task,options->{
+            if(id!=generation||!foreground)return;
+            if("state".equals(task))event("stateOptions",new JSONArray(options).toString());
+            else event("result",options.isEmpty()?"":options.get(0));
+        })){
             event("listening","");return;
         }
+        ui.removeCallbacks(discardSpeech);
         recording=busy=true;
         worker.execute(()->{
             String spoken="";
+            boolean initializing=false;
             try {
                 short[] pcm=capture(id);
-                if(pcm.length>0 && model!=0 && id==generation){
+                if(pcm.length>0 && id==generation){
                     ui.post(()->{if(id==generation)event("decoding","");});
-                    byte[] bytes=decode(model,pcm,lang+":"+task);
+                    if(model==0){
+                        initializing=true;
+                        System.loadLibrary("janvoice");
+                        model=boot(getAssets());
+                    }
+                    if(model==0)throw new IllegalStateException("Whisper unavailable");
+                    initializing=false;
+                    byte[] bytes=id==generation?decode(model,pcm,lang+":"+task):null;
                     if(bytes!=null)spoken=new String(bytes,StandardCharsets.UTF_8).trim();
                 }
-            }catch(Exception|LinkageError ignored){}
+            }catch(Exception|LinkageError failure){
+                if(initializing || failure instanceof LinkageError)spoken=null;
+            }
             String result=spoken;
+
             ui.post(()->{
                 recording=busy=false;
-                if(id==generation)event("result",result);
+                if(!isDestroyed())ui.postDelayed(discardSpeech,lowMemoryDevice?45000:120000);
+                if(id==generation)event(result==null?"modelError":"result",result==null?"":result);
                 else event("idle","");
             });
         });
@@ -360,11 +391,7 @@ public final class MainActivity extends Activity {
                         event("network",network.getActiveNetwork()==null?"off":"on");
                         event("easy",Boolean.toString(easy));
                         account.publish();
-                        worker.execute(()->{
-                            try{ System.loadLibrary("janvoice");model=boot(getAssets()); }
-                            catch(LinkageError|RuntimeException ignored){}
-                            ui.post(()->event("ready",model==0?"typed":"voice"));
-                        });break;
+                        event("ready","voice");break;
                     case "auth":if(portal==null)account.toggle();break;
                     case "forget":if(portal==null)account.remove(a);break;
                     case "language":cancel();language=a;deviceSpeech.prepare(a);break;
@@ -382,6 +409,10 @@ public final class MainActivity extends Activity {
                         break;
                     case "registrySend":if(portal==null)complaints.request(true,a);break;
                     case "phoneHint":phoneHint();break;
+                    case "internetSettings":
+                        try{startActivity(new Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY));}
+                        catch(ActivityNotFoundException ignored){}
+                        break;
                     case "settings":
                         try{startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:"+getPackageName())));}catch(ActivityNotFoundException ignored){}
@@ -434,6 +465,8 @@ public final class MainActivity extends Activity {
         Uri u=Uri.parse(url);
         if(!"https".equals(u.getScheme()))return false;
         if(Uri.parse(entry).getAuthority().equals(u.getAuthority()))return true;
+        if("myaadhaar.uidai.gov.in".equals(Uri.parse(entry).getAuthority())
+                && "myaadhaarbeta.uidai.gov.in".equals(u.getAuthority()))return true;
         if("centre".equals(service)&&"bhuvan-app3.nrsc.gov.in".equals(u.getAuthority()))return true;
         String host=u.getHost()==null?"":u.getHost().toLowerCase(Locale.ROOT);
         if(!service.startsWith("civic-"))return false;
@@ -456,11 +489,12 @@ public final class MainActivity extends Activity {
     private void open(String id,String region){
         JSONObject item=services.optJSONObject(id);
         if(item==null)return;
-        closePortal();
+        closePortal(false);
         service=id;entry=item.optString("url");state=region;remembered=false;
         WebView w=new WebView(this);
         portal=w;configure(w);w.setBackgroundColor(android.graphics.Color.WHITE);if(covered)w.setVisibility(View.INVISIBLE);
         WebSettings settings=w.getSettings();
+        settings.setBlockNetworkLoads(false);
         if(Build.VERSION.SDK_INT>=33)settings.setAlgorithmicDarkeningAllowed(false);
         else settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         settings.setTextZoom(easy?115:100);
@@ -493,23 +527,43 @@ public final class MainActivity extends Activity {
             }
         });
         w.setWebViewClient(new WebViewClient(){
+            private boolean retried;
+            private void fail(WebView view,String detail){
+                page++;
+                loading=false;
+                loadFailed=true;
+                event("error",detail);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(v!=portal)return true;
                 if(!r.isForMainFrame())return false;
                 if(safe(r.getUrl().toString()))return false;
-                event("error","");return true;
+                event("error","Redirect");return true;
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(v!=portal)return;
                 page++;cancel();loading=true;loadFailed=false;
-                if(!safe(url)){ v.stopLoading();event("error","");return; }
+                if(!safe(url)){ v.stopLoading();event("error","Redirect");return; }
                 event("loading",Uri.parse(url).getHost());
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
-                if(v==portal && r.isForMainFrame() && r.getUrl().toString().equals(v.getUrl())){page++;loadFailed=true;event("error",e.getDescription()+" (WebView "+e.getErrorCode()+")");}
+                if(v!=portal || !r.isForMainFrame() || !safe(r.getUrl().toString()))return;
+                int code=e.getErrorCode();
+                boolean transientFailure=code==ERROR_HOST_LOOKUP || code==ERROR_TIMEOUT || code==ERROR_CONNECT;
+                if(!retried && !remembered && transientFailure && "GET".equals(r.getMethod()) && entry.equals(r.getUrl().toString())){
+                    retried=true;
+                    loadFailed=true;
+                    int failedPage=++page;
+                    ui.postDelayed(()->{
+                        if(v==portal && page==failedPage && !isDestroyed())v.loadUrl(entry);
+                    },1800);
+                    return;
+                }
+                fail(v,"WebView "+code);
             }
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
-                if(v==portal && r.isForMainFrame() && r.getUrl().toString().equals(v.getUrl())){page++;loadFailed=true;event("error","HTTP "+response.getStatusCode());}
+                if(v==portal && r.isForMainFrame() && safe(r.getUrl().toString()))
+                    fail(v,"HTTP "+response.getStatusCode());
             }
             @Override public void onPageCommitVisible(WebView v,String url){
                 if(v==portal)fitPortal();
@@ -534,7 +588,7 @@ public final class MainActivity extends Activity {
                 ui.postDelayed(()->{if(portal==v&&current==page)inspect("inspect","","");},260);
             }
             @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
-                if(view==portal){root.removeView(view);portal=null;view.destroy();event("error","");}
+                if(view==portal){root.removeView(view);portal=null;view.destroy();event("error","WebView renderer");}
                 return true;
             }
         });
@@ -551,7 +605,9 @@ public final class MainActivity extends Activity {
         JSONArray args=new JSONArray().put(action).put(service).put(state).put(url).put(key).put(value);
         // Idle pages need no full DOM inspection or callback to the assistant.
         if("watch".equals(action)){
-            w.evaluateJavascript("(()=>{const s=window.__janVoiceWatch;return !s||s.dirty||performance.now()-s.last>=8000})()",dirty->{
+            if(!foreground||covered)return;
+            int idleScanMs=lowMemoryDevice?16000:8000;
+            w.evaluateJavascript("(()=>{const s=window.__janVoiceWatch;return !s||s.dirty||performance.now()-s.last>="+idleScanMs+"})()",dirty->{
                 if("true".equals(dirty)&&w==portal&&current==page&&request==inspection&&url.equals(w.getUrl())&&foreground&&!covered)
                     evaluateForm(w,current,request,url,args,true);
             });
@@ -644,17 +700,22 @@ public final class MainActivity extends Activity {
         boolean ok=result==RESULT_OK&&portal!=null&&safe(portal.getUrl())&&page==pickerPage&&uri!=null&&"content".equals(uri.getScheme());
         cb.onReceiveValue(ok?new Uri[]{uri}:null);
     }
-    private void closePortal(){
+    private void closePortal(){closePortal(true);}
+    private void closePortal(boolean clearCookies){
         if(fileResult!=null){fileResult.onReceiveValue(null);fileResult=null;}
         cancel();page++;
         if(!firstCleanup&&entry==null&&portal==null)return;
         firstCleanup=false;entry=null;
         if(portal!=null){
-            root.removeView(portal);
-            portal.stopLoading();portal.clearCache(true);portal.destroy();portal=null;
+            WebView old=portal;
+            portal=null;
+            root.removeView(old);
+            old.stopLoading();
+            if(clearCookies)old.clearCache(true);
+            old.destroy();
         }
         // Also clear cookies when ending a session without starting a new portal.
-        CookieManager.getInstance().removeAllCookies(null);
+        if(clearCookies)CookieManager.getInstance().removeAllCookies(null);
         WebStorage.getInstance().deleteAllData();
     }
     @Override protected void onResume(){
@@ -663,7 +724,15 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause(){foreground=false;cancel();event("suspended","");super.onPause();}
     @Override public void onBackPressed(){event("back","");}
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(level>=TRIM_MEMORY_UI_HIDDEN && !busy){
+            ui.removeCallbacks(discardSpeech);
+            discardSpeech.run();
+        }
+    }
     @Override protected void onDestroy(){
+        ui.removeCallbacks(discardSpeech);
         deviceSpeech.destroy();
         closePortal();
         network.unregisterNetworkCallback(online);personal.cleanup();files.shutdown();

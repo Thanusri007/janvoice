@@ -52,6 +52,8 @@ Java_org_janvoice_assist_MainActivity_decode(JNIEnv *env,jclass,jlong handle,jsh
         else if(lang=="gu")hint="હું ગુજરાતીમાં બોલું છું.";
         else if(lang=="en")hint="I am speaking English.";
         else return nullptr;
+        if(task=="state" && lang=="te")hint="రాష్ట్రం పేరు. తెలంగాణ, ఆంధ్రప్రదేశ్.";
+        if(task=="state" && lang=="en")hint="Indian states include Telangana, Andhra Pradesh, Maharashtra, Karnataka and Kerala.";
         p.initial_prompt=hint;
         p.max_tokens=task=="number"?80:std::min(180,32+n/800);
         p.detect_language=false;

@@ -256,7 +256,7 @@ janvoice/
 
 ## Verification and current limits
 
-[QA 1.4.4](android/QA-1.4.4.md) records **53 portal-fixture checks** and limited synthetic-audio checks in an instrumented emulator build. The source includes journey, optional-middle-name, number, and date checks. This evidence does not cover complete voice journeys in all eight languages.
+The Android state-routing check covers all eight language selections using a simulated WebView bridge. It verifies Telugu state choice and mapped state routing, but does not measure microphone recognition or test live government pages.
 
 These checks do not establish a complete live PAN submission. Earlier practice fields were advanced with scripted responses; some audio samples were garbled or timed out. Authenticated pages, payments, issuance, and every listed website have not all been verified. Emulator performance does not establish smoothness on every phone.
 
@@ -268,11 +268,12 @@ npm test
 
 # From the repository root
 node android/journey-checks.cjs
+node android/language-checks.cjs
 node android/portal-checks.cjs
 .\backend\.venv\Scripts\python.exe -m pytest backend/tests
 ```
 
-Some backend speech checks require downloaded models. See the [implementation plan](ANDROID_IMPLEMENTATION_PLAN.md), [accessibility plan](android/ACCESSIBILITY_PLAN.md), and [release notes](android/RELEASE-1.4.4.md). Plans describe intended work; source and QA evidence determine what is implemented and verified.
+Some backend speech checks require downloaded models. Source code and the checks above document the current implementation and its limits.
 
 ## Credits and contributions
 

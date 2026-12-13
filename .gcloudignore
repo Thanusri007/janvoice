@@ -1,0 +1,16 @@
+.git/
+.gitignore
+.gcloudignore
+.env
+.env.*
+!.env.example
+frontend/
+data/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+models/**/.cache/
+models/**/*.md
+models/**/*.gitattributes

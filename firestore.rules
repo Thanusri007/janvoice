@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // JanVoice accesses citizen records only through its authenticated API.
+    // Firebase Admin on the backend bypasses these client rules and enforces UID ownership.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file:; font-src file:">
+<title>JanVoice</title>
+<link rel="stylesheet" href="mobile.css">
+<script defer src="mobile.js"></script>
+</head>
+<body>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div class="bar"><h2 id="sheetTitle"></h2><button id="dismiss">×</button></div><div id="content"></div><p role="status" id="notice"></p></dialog>
+<section id="splash"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div><h1>JanVoice</h1><p>Powered by Whisper AI</p></section>
+<main hidden>
+<header><strong><span class="wave"><i></i><i></i><i></i><i></i><i></i></span>JanVoice</strong><button id="account" aria-label="Account and previous sessions"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button><button id="reset" hidden></button></header>
+<section id="picker">
+<h1>Choose your<br><em>language.</em></h1>
+<button id="easy" aria-pressed="false"><b>A+</b> Larger text &amp; slower voice <span>✓</span></button>
+<div id="languages"></div>
+<button id="historyLink">Previous sessions <span>→</span></button>
+</section>
+<section id="profile" hidden>
+<h1>My <em>JanVoice.</em></h1>
+<p id="identity"></p>
+<button id="auth">Sign in with Google</button>
+<p id="authError" role="alert"></p>
+<button id="files">My details &amp; receipts</button>
+<h2>Previous sessions</h2>
+<p>Saved on this phone. Reopen a service in your language. Logins and form answers stay out of history.</p>
+<div id="recent"></div>
+</section>
+<section id="desk" hidden>
+<div id="portal" hidden>
+<nav><button id="previous" aria-label="Back">←</button><b id="host"></b><button id="external" aria-label="Browser">↗</button><button id="expand" aria-label="Expand">⛶</button></nav>
+<div id="viewport"></div>
+</div>
+<div id="ask">
+<div id="utilities"><button id="tools"></button><button id="practice"></button><button id="summary"></button></div>
+<small id="connection" role="status" hidden></small>
+<div id="reading"><small id="caption"></small><h2 id="prompt" aria-live="polite"></h2><p id="heard" dir="auto"></p></div>
+<div id="controls">
+
+<div id="actions"><button id="skip" hidden></button><button id="action" hidden></button></div>
+<div id="row">
+<button id="replay"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+<button id="mic"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg></button>
+<button id="rescan" aria-label="Read page"><svg viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M7 10h10M7 14h7"/></svg></button>
+</div>
+<small id="status" aria-live="polite"></small>
+<button id="fix" hidden></button>
+<small id="power">Powered by Whisper AI</small>
+</div></div>
+</section>
+</main>
+</body></html>

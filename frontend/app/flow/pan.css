@@ -1,0 +1,27 @@
+.studio .panEntry {display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:#edd3fa;color:#011845;padding:12px 18px;margin-bottom:22px;font-size:15px;flex-wrap:wrap}
+.panEntry span{font-size:19px;font-weight:700}
+.panGuide{font-family:"Nirmala UI","Noto Sans Telugu",system-ui,sans-serif;line-height:1.65}
+.panTop{display:flex;align-items:center;justify-content:space-between;min-height:78px;border-bottom:1px solid #647284}
+.panTop b{font:700 26px JanDisplay,system-ui}.panTop span{color:#edd3fa}
+.panSplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,68px);align-items:start;margin:clamp(24px,5vh,56px) auto}
+.panSplit>*{min-width:0;overflow-wrap:anywhere}
+.panSplit small{letter-spacing:.04em;line-height:1.7}
+.panSplit h1,.panSplit h2{font:700 clamp(30px,3.5vw,54px)/1.4 "Nirmala UI",system-ui;letter-spacing:0}
+.panSplit h2{font-size:24px}
+.panPrompt{font-size:clamp(18px,1.4vw,23px);color:#edd3fa;min-height:4em}
+.panTalk .actions{margin:18px 0}
+.panTalk button{min-height:48px}
+.panTalk .micro{display:inline-flex;align-items:center;gap:12px;margin:0}
+.panTalk .micro span{display:flex;gap:3px;align-items:center;height:28px}
+.panTalk .micro i{width:3px;height:8px;background:currentColor}
+.panTalk label{display:block;margin-top:12px}
+.panTalk .panCheck input{width:20px;height:20px;vertical-align:middle;accent-color:#edd3fa}
+.panOptions,.panFields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:22px 0}
+.panOptions button,.panFields button{display:flex;align-items:flex-start;flex-direction:column;gap:4px;padding:16px;text-align:left}
+.panSplit [aria-pressed=true]{background:#edd3fa;color:#011845;border-color:#edd3fa}
+.panSplit [aria-pressed=true] small{color:inherit}
+.panPortal{padding:clamp(18px,2.6vw,40px);background:#011845;border:1px solid #647284;border-top:4px solid #edd3fa}
+.panPortal figure{margin:18px 0}.panPortal img{display:block;width:100%;background:white;border-radius:4px}
+.panPortal figcaption,.panFields span{font-size:14px;opacity:.82;margin-top:6px}
+.panPortal .panNote{padding-top:20px;border-top:1px solid #647284;color:#edd3fa;margin-bottom:0}
+@media(max-width:820px){.panSplit{grid-template-columns:1fr}.panTop{min-height:65px}.panTop b{font-size:21px}.panOptions button,.panFields button{padding:10px}.panTalk .actions{gap:6px}.panTalk button{padding:9px 12px}}

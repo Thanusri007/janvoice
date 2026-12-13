@@ -1,0 +1,207 @@
+.serviceStudio {
+  padding-inline: clamp(16px, 4vw, 70px);
+}
+.svcGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  gap: clamp(22px, 4vw, 76px);
+  align-items: start;
+  padding-top: clamp(24px, 5vh, 64px);
+}
+.svcGrid.connected {
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.2fr);
+}
+.svcGrid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.svcTalk {
+  padding-top: 10px;
+}
+.svcGrid h1,
+.svcGrid h2 {
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.04em;
+  font-size: clamp(34px, 4vw, 66px);
+}
+.serviceStudio:not(:lang(en)) .svcGrid {
+  font-family: "Nirmala UI", system-ui, sans-serif;
+  line-height: 1.7;
+}
+.serviceStudio:not(:lang(en)) .svcGrid :is(h1, h2) {
+  letter-spacing: 0;
+  line-height: 1.35;
+  font-size: clamp(30px, 3.1vw, 52px);
+}
+.svcGrid .svcPanel h2,
+.serviceStudio:not(:lang(en)) .svcGrid .svcPanel h2 {
+  font-size: clamp(24px, 2.4vw, 36px);
+}
+.svcPrompt {
+  color: #edd3fa;
+  font-size: clamp(18px, 1.5vw, 23px);
+  min-height: 3em;
+}
+.svcTalk .actions {
+  margin: 15px 0;
+}
+.svcTalk .micro {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin: 0;
+  min-height: 54px;
+}
+.svcTalk .micro .voiceMark {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.svcTalk .micro i {
+  width: 3px;
+  height: 8px;
+  background: currentColor;
+}
+.svcTalk .fine {
+  color: #cccfc9;
+  padding-top: 14px;
+  border-top: 1px solid #46544d;
+}
+.svcPanel {
+  padding: clamp(18px, 2.25vw, 35px);
+}
+.svcPanelHead,
+.svcChecks,
+.svcFields {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.svcPanelHead {
+  justify-content: space-between;
+}
+.svcPanelHead button,
+.svcFields button {
+  font-size: 15px;
+  min-height: 42px;
+}
+.svcChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 54svh;
+  overflow-y: auto;
+  padding: 4px;
+}
+.svcChoices button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.svcChoices button span {
+  font-size: 19px;
+  font-weight: 600;
+}
+.svcPanel small {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.svcPanel button:hover:not(:disabled),
+.svcFields button[aria-pressed="true"] {
+  background: #edd3fa;
+  color: #011845;
+}
+.svcChoices button:hover small {
+  color: inherit;
+}
+.svcScreen {
+  margin: 14px 0;
+}
+.svcFrame {
+  position: relative;
+  margin-bottom: 8px;
+}
+.svcScreen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #121614;
+  border-radius: 4px;
+}
+.studio .svcFrame button {
+  position: absolute;
+  background: transparent;
+  border: 1px solid #edd3fa;
+  padding: 0;
+  min-height: 0;
+}
+.studio .svcFrame button[aria-pressed="true"],
+.studio .svcFrame button:hover {
+  background: #004ce555;
+  border: 2px solid #ffcf46;
+}
+.svcResults {
+  max-height: 36vh;
+  overflow: auto;
+  list-style: decimal;
+  padding-inline-start: 28px;
+}
+.svcResults li {
+  padding: 12px 0;
+  border-top: 1px solid #6b7a99;
+  font-size: 15px;
+  white-space: pre-line;
+}
+.svcChecks input {
+  accent-color: #edd3fa;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+@media (max-width: 850px) {
+  .svcGrid,
+  .svcGrid.connected {
+    grid-template-columns: 1fr;
+  }
+  .serviceStudio .mast {
+    padding: 10px 0;
+  }
+  .serviceStudio .mast nav {
+    flex-wrap: wrap;
+  }
+  .svcTalk {
+    padding: 0;
+  }
+  .svcChoices {
+    max-height: none;
+  }
+  .svcChoices button {
+    padding: 10px;
+  }
+  .svcChoices button span {
+    font-size: 16px;
+  }
+  .svcTalk .actions {
+    gap: 6px;
+  }
+  .svcTalk button {
+    padding: 10px;
+  }
+  .svcPanel small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 390px) {
+  .svcChoices {
+    grid-template-columns: 1fr;
+  }
+}

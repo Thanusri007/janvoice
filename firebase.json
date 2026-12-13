@@ -1,0 +1,48 @@
+{
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "JanVoice",
+        "supportEmail": "akshith.jakkaraju.10@gmail.com",
+        "authorizedRedirectUris": ["https://janvoice.web.app/__/auth/handler", "https://janvoice-civic-2026.firebaseapp.com/__/auth/handler"]
+      }
+    }
+  },
+  "hosting": {
+    "site": "janvoice",
+    "public": "frontend/.next-firebase",
+    "cleanUrls": true,
+    "redirects": [
+      { "source": "/flow", "destination": "/", "type": 302 },
+      { "source": "/flow/**", "destination": "/", "type": 302 }
+    ],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "predeploy": [
+      "npm --prefix frontend run build:firebase"
+    ],
+    "headers": [
+      {
+        "source": "/_next/static/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public,max-age=31536000,immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public,max-age=0,must-revalidate"
+          }
+        ]
+      }
+    ]
+  }
+}

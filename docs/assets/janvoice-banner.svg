@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="JanVoice — Government services, in your own words">
+<defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#d9b5f5" opacity=".15"/></pattern></defs>
+<rect width="1200" height="300" rx="20" fill="#071c48"/><rect width="1200" height="300" rx="20" fill="url(#dots)"/>
+<rect x="54" y="61" width="80" height="80" rx="20" fill="#004cef"/>
+<g stroke="#ead1f7" stroke-width="6" stroke-linecap="round"><path d="M72 93v16m11-29v42m11-52v62m11-49v36m11-25v14"/></g>
+<text x="155" y="122" font-family="Arial, sans-serif" font-size="60" font-weight="700" fill="#fffde8">JanVoice</text>
+<text x="58" y="193" font-family="Arial, sans-serif" font-size="30" fill="#ead1f7">Government services, in your own words.</text>
+<text x="59" y="240" font-family="Arial, sans-serif" font-size="17" letter-spacing="3" fill="#fffde8">8 LANGUAGES · VOICE GUIDANCE · ANDROID</text>
+<g fill="none" stroke="#ead1f7" opacity=".65" stroke-width="3"><path d="M820 153h30l12-25 15 50 15-95 15 146 15-178 15 196 15-160 15 116 15-76 15 48 15-22h30"/><path d="M810 265h335" stroke="#004cef" stroke-width="8"/></g>
+</svg>

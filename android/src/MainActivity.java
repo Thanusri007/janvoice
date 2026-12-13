@@ -373,6 +373,13 @@ public final class MainActivity extends Activity {
                         locationGeneration++;locating=false;locationPermissionPending=false;stopLocationRequest();break;
                     case "registryList":if(portal==null)complaints.request(false,a);break;
                     case "complaintPhoto":pickComplaintPhoto(a,b);break;
+                    case "shareReceipt":
+                        if(portal==null && !a.isEmpty() && a.length()<10000){
+                            Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,a);
+                            try{startActivity(Intent.createChooser(share,null));}
+                            catch(ActivityNotFoundException ignored){}
+                        }
+                        break;
                     case "registrySend":if(portal==null)complaints.request(true,a);break;
                     case "phoneHint":phoneHint();break;
                     case "settings":
@@ -454,9 +461,6 @@ public final class MainActivity extends Activity {
         WebView w=new WebView(this);
         portal=w;configure(w);w.setBackgroundColor(android.graphics.Color.WHITE);if(covered)w.setVisibility(View.INVISIBLE);
         WebSettings settings=w.getSettings();
-        String agent=settings.getUserAgentString().replaceFirst("\\([^)]*\\)","(X11; Linux x86_64)")
-            .replace(" Mobile "," ").replace("Version/4.0 ","");
-        settings.setUserAgentString(agent);
         if(Build.VERSION.SDK_INT>=33)settings.setAlgorithmicDarkeningAllowed(false);
         else settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         settings.setTextZoom(easy?115:100);
@@ -490,6 +494,7 @@ public final class MainActivity extends Activity {
         });
         w.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                if(v!=portal)return true;
                 if(!r.isForMainFrame())return false;
                 if(safe(r.getUrl().toString()))return false;
                 event("error","");return true;
@@ -501,10 +506,10 @@ public final class MainActivity extends Activity {
                 event("loading",Uri.parse(url).getHost());
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
-                if(v==portal && r.isForMainFrame()){page++;loadFailed=true;event("error","");}
+                if(v==portal && r.isForMainFrame() && r.getUrl().toString().equals(v.getUrl())){page++;loadFailed=true;event("error",e.getDescription()+" (WebView "+e.getErrorCode()+")");}
             }
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
-                if(v==portal && r.isForMainFrame()){page++;loadFailed=true;event("error","");}
+                if(v==portal && r.isForMainFrame() && r.getUrl().toString().equals(v.getUrl())){page++;loadFailed=true;event("error","HTTP "+response.getStatusCode());}
             }
             @Override public void onPageCommitVisible(WebView v,String url){
                 if(v==portal)fitPortal();
@@ -535,7 +540,8 @@ public final class MainActivity extends Activity {
         });
         root.addView(w,new FrameLayout.LayoutParams(1,1));
         event("position","");
-        w.loadUrl(entry);
+        String destination=entry;
+        CookieManager.getInstance().removeAllCookies(done->{if(w==portal && !isDestroyed())w.loadUrl(destination);});
     }
     private void inspect(String action,String key,String value){
         WebView w=portal;
@@ -647,6 +653,7 @@ public final class MainActivity extends Activity {
             root.removeView(portal);
             portal.stopLoading();portal.clearCache(true);portal.destroy();portal=null;
         }
+        // Also clear cookies when ending a session without starting a new portal.
         CookieManager.getInstance().removeAllCookies(null);
         WebStorage.getInstance().deleteAllData();
     }

@@ -158,20 +158,40 @@ function withAccount(action:()=>void){
 function beginComplaint(seed=""){
   selected="";context=[];answers={};region="";complaintPhotos=[]
   withAccount(()=>{
-    if(seed){acceptComplaint(seed);return}
-    step("civicIssue",civicCopy[lang].issueAsk,"",()=>{},civicCopy[lang].back,showIntent)
+    complaintKey=crypto.randomUUID()
+    if(seed){acceptComplaint(seed,false);return}
+    speakToFile()
+
   })
 }
-function acceptComplaint(input:string){
+const speakInstructions={
+  en:"Add photos if you like. Tap the mic and describe the issue and street. When you finish speaking, JanVoice will email BBMP.",
+  te:"ఫోటోలు ఉంటే ముందు జోడించండి. మైక్ నొక్కి సమస్య, వీధి పేరు చెప్పండి. మీరు చెప్పడం పూర్తయితే BBMPకి email పంపుతాం.",
+  kn:"ಬೇಕಿದ್ದರೆ ಮೊದಲು ಫೋಟೋ ಸೇರಿಸಿ. ಮೈಕ್ ಒತ್ತಿ ಸಮಸ್ಯೆ ಮತ್ತು ರಸ್ತೆಯ ಹೆಸರು ಹೇಳಿ. ಮಾತು ಮುಗಿದಾಗ ಬಿಬಿಎಂಪಿಗೆ ಇಮೇಲ್ ಕಳುಹಿಸುತ್ತೇವೆ.",
+  hi:"चाहें तो पहले फोटो जोड़ें। माइक दबाकर समस्या और सड़क का नाम बताएं। बोलना पूरा होने पर BBMP को ईमेल जाएगा।",
+  mr:"हवे असल्यास आधी फोटो जोडा. माइक दाबून समस्या आणि रस्त्याचे नाव सांगा. बोलणे संपल्यावर BBMP ला ईमेल जाईल.",
+  gu:"ઇચ્છો તો પહેલાં ફોટા ઉમેરો. માઇક દબાવી સમસ્યા અને રસ્તાનું નામ કહો. બોલવાનું પૂરું થતાં BBMP ને ઈમેલ જશે.",
+  ta:"விரும்பினால் முதலில் படம் சேர்க்கவும். மைக்கை அழுத்தி பிரச்சினையையும் தெருவின் பெயரையும் சொல்லுங்கள். பேசி முடித்ததும் BBMPக்கு மின்னஞ்சல் அனுப்பப்படும்.",
+  ml:"വേണമെങ്കിൽ ആദ്യം ഫോട്ടോ ചേർക്കൂ. മൈക്ക് അമർത്തി പ്രശ്നവും തെരുവിന്റെ പേരും പറയൂ. പറഞ്ഞു കഴിഞ്ഞാൽ BBMPയ്ക്ക് ഇമെയിൽ അയയ്ക്കും."
+}
+function speakToFile(){
+  step("civicIssue",speakInstructions[lang],"",()=>{},civicCopy[lang].back,showIntent)
+  text("heard","BBMP Head Office · comm@bbmp.gov.in")
+  renderPhotos()
+}
+function acceptComplaint(input:string,sendNow=true){
   civicIssue=input.trim()
   civicType=civicCategory(input)||"general_civic"
-  complaintKey=crypto.randomUUID()
-  reviewComplaint()
+  if(!civicIssue)return retry()
+  if(sendNow)submitComplaint();else reviewComplaint()
 }
 function reviewComplaint(){
   const w=registryCopy(lang)
   step("civicConfirm",civicIssue+" · BBMP, Bengaluru",w.send,submitComplaint,civicCopy[lang].back,()=>beginComplaint())
   text("heard","BBMP Head Office · comm@bbmp.gov.in")
+  renderPhotos()
+}
+function renderPhotos(){
   const box=$("complaintsList"), words=photoLabels[lang]
   const count=document.createElement("p")
   count.textContent=words[3]+" · "+complaintPhotos.length+"/3"
@@ -184,15 +204,18 @@ function reviewComplaint(){
     const preview=document.createElement("img")
     preview.src="data:image/jpeg;base64,"+photo
     preview.alt=words[3]+" "+(i+1);preview.width=100;box.append(preview)
-    button(words[2]+" "+(i+1),()=>{complaintPhotos.splice(i,1);reviewComplaint()})
+    button(words[2]+" "+(i+1),()=>{complaintPhotos.splice(i,1);refreshPhotos()})
   })
   if(complaintPhotos.length<3){
     button(words[0],()=>send("complaintPhoto","camera",complaintKey))
     button(words[1],()=>send("complaintPhoto","gallery",complaintKey))
   }
 }
+function refreshPhotos(){
+  $("complaintsList").replaceChildren();renderPhotos()
+}
 function submitComplaint(){
-  if(phase!=="civicConfirm")return
+  if(!["civicIssue","intent","civicConfirm"].includes(phase))return
   step("registrySending",registryCopy(lang).saving)
   send("registrySend",JSON.stringify({photos:complaintPhotos,request_id:complaintKey,transcript:civicIssue,category:civicType,language:lang}))
 }
@@ -214,6 +237,10 @@ function addReceipt(row:Receipt){
   }
   const speak=document.createElement("button");speak.textContent=c.replay
   speak.onclick=()=>say(ticketText(row));card.append(speak)
+  const share=document.createElement("button")
+  share.textContent={en:"Share ticket",te:"టికెట్ షేర్ చేయండి",kn:"ಟಿಕೆಟ್ ಹಂಚಿಕೊಳ್ಳಿ",hi:"टिकट साझा करें",mr:"तिकीट शेअर करा",ta:"டிக்கெட்டைப் பகிரவும்",ml:"ടിക്കറ്റ് പങ്കിടൂ",gu:"ટિકિટ શેર કરો"}[lang]
+  share.onclick=()=>send("shareReceipt",ticketText(row))
+  card.append(share)
   $("complaintsList").append(card)
 }
 function myComplaints(page=""){
@@ -375,14 +402,19 @@ function launch(){
   text("host",new URL(service.url).host)
   send("open",selected,region);position()
   step("loading",c.open+"…","",()=>{},"",()=>{},false)
-  loadTimer=window.setTimeout(unavailable,45000)
+  loadTimer=window.setTimeout(slowPortal,45000)
 }
-function unavailable(){
+function slowPortal(){
+  if(!selected||closing)return
+  step("manual",c.open+"…",c.read,inspect,c.show,()=>send("external"))
+}
+function unavailable(reason=""){
   if(!selected||closing)return
   clearTimeout(loadTimer)
   routeAnnouncement="";show("portal",false);send("hidePortal");
   const uidai=lang==="te"&&selected==="download"
   step("error",uidai?"Aadhaar download అర్థమైంది, కానీ myAadhaar page open కాలేదు. మళ్లీ try చేయండి లేదా browser లో తెరవండి.":c.blocked,registryCopy(lang).retry,launch,c.show,()=>send("external"))
+  if(reason)text("heard",new URL(services[selected].url).host+" · "+reason)
 }
 function inspect(){if(practice>=0)practiceScreen();else send("inspect")}
 function command(action:string,k="",v=""){
@@ -395,14 +427,32 @@ function command(action:string,k="",v=""){
   }
   step("busy","…","",()=>{},"",()=>{},false)
   send(action,k,v)
-  screenTimer=window.setTimeout(()=>{if(phase==="busy"){inspect();screenTimer=window.setTimeout(()=>{if(phase==="busy")unavailable()},4000)}},4500)
+  screenTimer=window.setTimeout(()=>{if(phase==="busy"){inspect();screenTimer=window.setTimeout(()=>{if(phase==="busy")slowPortal()},4000)}},4500)
 }
 function screen(r:any){
   if((!selected&&practice<0)||closing||phase==="error")return
-  if(!r || r.stage==="empty"){if(!loadTimer)loadTimer=window.setTimeout(unavailable,12000);return}
+  if(!r || r.stage==="empty"){
+    clearTimeout(screenTimer)
+    screenTimer=window.setTimeout(()=>{if(selected&&!closing&&phase!=="error")inspect()},1400)
+    return
+  }
   clearTimeout(screenTimer)
   clearTimeout(loadTimer)
   seen=(r?.stage||"manual")+"/"+(r?.key||"")
+  if(r?.stage==="accessBlocked"){
+    const messages={
+      en:"The official site blocked this request. Try again later or open the official site in your browser.",
+      te:"ఈ request ని official site block చేసింది. కాసేపటి తర్వాత try చేయండి లేదా browser లో తెరవండి.",
+      hi:"आधिकारिक साइट ने अनुरोध रोक दिया। थोड़ी देर बाद फिर कोशिश करें या ब्राउज़र में खोलें।",
+      kn:"ಅಧಿಕೃತ ತಾಣವು ವಿನಂತಿಯನ್ನು ತಡೆದಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ.",
+      mr:"अधिकृत साइटने विनंती रोखली. थोड्या वेळाने पुन्हा प्रयत्न करा किंवा ब्राउझरमध्ये उघडा.",
+      ta:"அதிகாரப்பூர்வ தளம் கோரிக்கையைத் தடுத்தது. சிறிது நேரம் கழித்து முயலவும் அல்லது உலாவியில் திறக்கவும்.",
+      ml:"ഔദ്യോഗിക സൈറ്റ് ഈ അഭ്യർത്ഥന തടഞ്ഞു. അൽപ്പസമയം കഴിഞ്ഞ് ശ്രമിക്കുക അല്ലെങ്കിൽ ബ്രൗസറിൽ തുറക്കുക.",
+      gu:"સત્તાવાર સાઇટે વિનંતી અટકાવી છે. થોડી વાર પછી પ્રયાસ કરો અથવા બ્રાઉઝરમાં ખોલો."
+    }
+    show("portal",false);send("hidePortal")
+    step("error",messages[lang],registryCopy(lang).retry,launch,c.show,()=>send("external"));return
+  }
   if(r?.stage==="filled"){
     if(r.key===key&&pending&&!["pan","aadhaar"].includes(key))answers[key]=pending
     step("filled","✓ "+g.filled+" · "+c.label(key),"",()=>{},"",()=>{},false)
@@ -752,8 +802,8 @@ window.setInterval(()=>{
     case "position":position();break
     case "complaintPhoto":{
       const [draft,photo]=JSON.parse(data)
-      if(phase!=="civicConfirm" || draft!==complaintKey)break
-      if(photo && complaintPhotos.length<3){complaintPhotos.push(photo);reviewComplaint()}
+      if(!["civicIssue","civicConfirm"].includes(phase) || draft!==complaintKey)break
+      if(photo && complaintPhotos.length<3){complaintPhotos.push(photo);refreshPhotos()}
       else say(photoLabels[lang][4])
       break
     }
@@ -799,13 +849,13 @@ window.setInterval(()=>{
     case "decoding":listening=false;thinking=true;refresh();break
     case "idle":thinking=listening=false;refresh();break
     case "result":thinking=listening=false;refresh();if(editing())response(data).catch(retry);break
-    case "error":if(selected)unavailable();break
+    case "error":if(selected)unavailable(data);break
     case "loading":{
       clearTimeout(loadTimer);text("host",data)
       const announcement=routeAnnouncement
       routeAnnouncement=""
       step("loading",(announcement?announcement+" "+c.open:c.open)+"…","",()=>{},"",()=>{},!!announcement)
-      loadTimer=window.setTimeout(unavailable,45000)
+      loadTimer=window.setTimeout(slowPortal,45000)
       break
     }
     case "screen":if(phase!=="error")screen(JSON.parse(data));break

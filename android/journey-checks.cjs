@@ -17,14 +17,15 @@ async function run(){
  const say=async word=>{w.receive("result",word);await sleep(10)}
  const tap=id=>$(id).click()
  const phase=p=>assert.equal(w.document.body.dataset.phase,p,$("prompt").textContent)
+ const serviceLabel=s=>({"కొత్త పాన్":"First PAN apply","ఆధార్ డౌన్‌లోడ్":"Aadhaar download","ఈ పాన్ డౌన్‌లోడ్":"e-PAN download"})[s]
  const langs=$("languages").children
  assert.equal(langs.length,8)
  for(const btn of Array.from(langs)){
-   btn.click();phase("problem")
+   btn.click();phase("intent");tap("skip");phase("problem")
    assert.ok($("mic").getAttribute("aria-label"))
    tap("reset")
  }
- langs[0].click()
+ langs[0].click();tap("skip")
  tap("mic");tap("mic")
  assert.equal(calls.filter(([k])=>k==="mic").length,1)
  w.receive("listening","")
@@ -43,15 +44,15 @@ async function run(){
  await say("కాదు");phase("field")
  for(const word of ["రవి","అవును"])await say(word)
  for(const phrase of ["నాకు మధ్య పేరు లేదు","మధ్యపేరు లేదు","నాకు మిడిల్ నేమ్ లేదండి","లేదు","naaku middle name ledhu","I don't have my middle name","no middle name","దాటవేయండి","NAKUMADI PERULEEDU.","NAKU MIDIN EIMLE.","Ledo."]){
-   assert.match($("prompt").textContent,/మధ్య పేరు/)
+   assert.match($("prompt").textContent,/middle name/i)
    await say(phrase);phase("field")
-   assert.match($("prompt").textContent,/ఇంటి పేరు/,phrase)
+   assert.match($("prompt").textContent,/last name/i,phrase)
    await say("back")
  }
  await say("రాజు");phase("review");await say("లేదు");phase("field")
- assert.match($("prompt").textContent,/మధ్య పేరు/)
+ assert.match($("prompt").textContent,/middle name/i)
  await say("రాజు");phase("review");await say("నాకు మధ్య పేరు లేదు")
- assert.match($("prompt").textContent,/ఇంటి పేరు/)
+ assert.match($("prompt").textContent,/last name/i)
  await say("నాకు మధ్య పేరు లేదు");phase("field")
  for(const word of ["కుమార్","అవును"])await say(word)
  await say("31021998");phase("field")
@@ -91,14 +92,14 @@ async function run(){
  assert.ok(!$("content").textContent.includes("RAJU"))
  for(const v of ["RAVI","KUMAR","15/08/1998","500001","HYDERABAD","9000000000","ravi@example.com"])assert.ok($("content").textContent.includes(v))
  assert.ok(!calls.some(([k])=>["open","fill","personal"].includes(k)))
- tap("dismiss");tap("action");phase("problem")
+ tap("dismiss");tap("action");phase("intent");tap("skip");phase("problem")
  for(const [first,second,expected] of [
    ["ఆధార్","కొత్త పాన్ కార్డు","కొత్త పాన్"],
    ["పాన్","ఆధార్ డౌన్‌లోడ్","ఆధార్ డౌన్‌లోడ్"],
    ["ఆధార్","download my ePAN","ఈ పాన్ డౌన్‌లోడ్"]
  ]){
    await say(first);phase("problem");await say(second);phase("state")
-   assert.equal($("heard").textContent,expected)
+   assert.equal($("heard").textContent,second);assert.ok($("prompt").textContent.includes(serviceLabel(expected)))
    await say("కాదు");phase("problem")
  }
  for(const [phrase,service] of [
@@ -118,15 +119,15 @@ async function run(){
    ["PAN DOWN LUD","ఈ పాన్ డౌన్‌లోడ్"],["నా పాన్ కార్డు డౌన్‌లోడ్","ఈ పాన్ డౌన్‌లోడ్"],
    ["నాకు కొత్త పాన్ కార్డు కావాలి","కొత్త పాన్"],["PAN-CARD-KOT-DEE-KABALI","కొత్త పాన్"]
  ]){
-   await say(phrase);phase("state");assert.equal($("heard").textContent,service,phrase)
-   assert.equal($("action").hidden,true)
+   await say(phrase);phase("state");assert.ok($("prompt").textContent.includes(serviceLabel(service)),phrase)
+   assert.equal($("action").hidden,false)
    await say("అవును");phase("state")
    await say("కొనసాగించండి");phase("state")
    assert.equal(calls.some(([k])=>k==="open"),false)
-   tap("reset");langs[0].click()
+   tap("reset");langs[0].click();tap("skip")
  }
  await say("Adar");phase("problem");await say("డౌన్ లోడ్");phase("state")
- tap("reset");langs[0].click()
+ tap("reset");langs[0].click();tap("skip")
  await say("ADR");phase("problem")
  await say("Naku kutapan kaad kaovali.");phase("state")
  await say("తెలంగాణ")

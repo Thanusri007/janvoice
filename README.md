@@ -158,7 +158,7 @@ All eight languages are part of the product scope. Every language needs the same
 
 ## Civic complaints
 
-Choose **File a civic complaint**, describe the issue and its street or landmark, and review the Bengaluru recipient. Attach up to three photos from the camera or gallery before sending. Filing works from anywhere without a location permission prompt.
+Choose **File a civic complaint**, add any photos, then tap the mic and describe the issue and its street or landmark. The app shows the Bengaluru recipient before recording and sends when the transcript is ready. Google may ask you to authorize Gmail. You can replay or share the resulting ticket from My complaints. Filing works from anywhere without a location permission prompt.
 
 After Google sign-in, the citizen grants Gmail send permission. JanVoice verifies that the Gmail account matches the signed-in account, stores the complaint under that citizen's Firestore history, and emails it to the BBMP Commissioner's published address, `comm@bbmp.gov.in`. My complaints displays the original transcript, place, recipient, timestamp, JanVoice reference, and the result returned by Gmail. A JanVoice reference is not an official BBMP case number. A Gmail success means Google accepted the outgoing email; it does not confirm BBMP receipt, registration, or resolution. The app reports those as pending until BBMP responds.
 

@@ -139,7 +139,10 @@ export async function janVoiceFetch(input: RequestInfo | URL, init?: RequestInit
   const isLocal =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-  if (isLocal) return fetch(input, init);
+  const civicEndpoint =
+    typeof input === "string" &&
+    new URL(input, typeof window !== "undefined" ? window.location.origin : "http://localhost").pathname.startsWith("/api/v1/");
+  if (isLocal && !civicEndpoint) return fetch(input, init);
 
   const auth = getJanVoiceAuth();
   if (!auth) {

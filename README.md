@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/janvoice-banner.svg" alt="JanVoice — Government services, in your own words" width="100%"></p>
 
-<p align="center"><a href="https://janvoice.web.app"><strong>Website</strong></a> · <a href="https://github.com/Thanusri007/janvoice/releases/download/v1.4.4/JanVoice.apk"><strong>Download APK</strong></a> · <a href="#service-directory">Services</a> · <a href="#getting-started">Developer setup</a></p>
+<p align="center"><a href="https://janvoice.web.app"><strong>Website</strong></a> · <a href="https://github.com/hydra-eng/janvoice-android/releases/download/v1.4.4/JanVoice.apk"><strong>Download APK</strong></a> · <a href="#service-directory">Services</a> · <a href="#getting-started">Developer setup</a></p>
 
 <p align="center">
 <img alt="Android" src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&amp;logoColor=white">
@@ -196,9 +196,9 @@ Directory sources: [portals.py](backend/app/agent/portals.py) and Android additi
 
 ### Install Android
 
-Use the [website](https://janvoice.web.app) or [v1.4.4 release](https://github.com/Thanusri007/janvoice/releases/tag/v1.4.4). Android 10+ is required. ARM64 and x86_64 libraries are included. Android may ask you to permit installation from the downloading browser.
+Use the [website](https://janvoice.web.app) or [v1.4.4 release](https://github.com/hydra-eng/janvoice-android/releases/tag/v1.4.4). Android 10+ is required. ARM64 and x86_64 libraries are included. Android may ask you to permit installation from the downloading browser.
 
-Android APKs are distributed through this repository’s Releases. Source code and setup instructions are maintained here.
+The APK remains distributed from `hydra-eng/janvoice-android`. This repository contains the source snapshot and documentation.
 
 ### Run the website
 
@@ -256,11 +256,25 @@ janvoice/
 └── .env.example      Configuration template
 ```
 
-## Development checks
+## Verification and current limits
 
-Run `npm test` inside `frontend`. From the repository root, run `node android/journey-checks.cjs` and `node android/portal-checks.cjs` after preparing the packaged assets. Backend checks use `python -m pytest backend/tests` and may require downloaded models.
+[QA 1.4.4](android/QA-1.4.4.md) records **53 portal-fixture checks** and limited synthetic-audio checks in an instrumented emulator build. The source includes journey, optional-middle-name, number, and date checks. This evidence does not cover complete voice journeys in all eight languages.
 
-Complete real voice journeys across all eight languages remain under validation. Portal authentication, payments, and final submission require the user. Release notes describe the evidence for each APK.
+These checks do not establish a complete live PAN submission. Earlier practice fields were advanced with scripted responses; some audio samples were garbled or timed out. Authenticated pages, payments, issuance, and every listed website have not all been verified. Emulator performance does not establish smoothness on every phone.
+
+After installing dependencies, run relevant checks:
+
+```powershell
+# In frontend/
+npm test
+
+# From the repository root
+node android/journey-checks.cjs
+node android/portal-checks.cjs
+.\backend\.venv\Scripts\python.exe -m pytest backend/tests
+```
+
+Some backend speech checks require downloaded models. See the [implementation plan](ANDROID_IMPLEMENTATION_PLAN.md), [accessibility plan](android/ACCESSIBILITY_PLAN.md), and [release notes](android/RELEASE-1.4.4.md). Plans describe intended work; source and QA evidence determine what is implemented and verified.
 
 ## Credits and contributions
 

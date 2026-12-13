@@ -45,6 +45,17 @@ def init_db(db_path: Optional[str] = None) -> None:
                 status TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS civic_portal_jobs (
+                job_id TEXT PRIMARY KEY,
+                ticket_id TEXT NOT NULL,
+                owner_uid TEXT NOT NULL,
+                url TEXT NOT NULL,
+                status TEXT NOT NULL,
+                title TEXT,
+                error TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
                 language TEXT NOT NULL,

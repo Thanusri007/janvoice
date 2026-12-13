@@ -27,13 +27,14 @@ import { API_BASE } from "@/services/api";
 import VoiceMark from "../VoiceMark";
 import ProfileMenu from "../ProfileMenu";
 import ApplicationHandoff from "./ApplicationHandoff";
+import CivicComplaintPanel from "./CivicComplaintPanel";
 import "./flow.css";
 const LANGUAGES = languages.map(([code,name,native]) => ({code,name,native,bcp47:code+"-IN"}));
 const voiceApiEnabled = process.env.NEXT_PUBLIC_VOICE_API_ENABLED !== "false";
 const firebaseRecords = process.env.NEXT_PUBLIC_STORAGE_BACKEND === "firestore";
 type Resource = {id:string;name:string;notes:string;url:string;source_url:string};
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<"file" | "application" | "track">("file");
+  const [activeTab, setActiveTab] = useState<"file" | "application" | "track" | "civic">("file");
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -308,7 +309,7 @@ export default function HomePage() {
   const step = !agentState ? 0 : saved ? 3 : review ? 2 : 1;
   const restart = () => {tts.stop();recorder.cancelRecording();setAgentState(null);setTranscriptText("");setLastHeard("");setErrorMsg(null);};
   return <main className="studio">
-    <header className="mast"><Link href="/" className="wordmark"><VoiceMark active={recording || tts.isPlaying} levelRef={recorder.audioLevelRef}/> JanVoice</Link><nav aria-label="Workspace"><button aria-pressed={activeTab==="file"} disabled={locked} onClick={()=>setActiveTab("file")}>File grievance</button><button aria-pressed={activeTab==="application"} disabled={locked||!applicationPacket||!voiceApiEnabled} onClick={()=>setActiveTab("application")}>Portal handoff</button><button aria-pressed={activeTab==="track"} disabled={locked||!voiceApiEnabled} onClick={()=>setActiveTab("track")}>Track Status</button></nav><div className="mastActions"><ProfileMenu/></div></header>
+    <header className="mast"><Link href="/" className="wordmark"><VoiceMark active={recording || tts.isPlaying} levelRef={recorder.audioLevelRef}/> JanVoice</Link><nav aria-label="Workspace"><button aria-pressed={activeTab==="file"} disabled={locked} onClick={()=>setActiveTab("file")}>File grievance</button><button aria-pressed={activeTab==="application"} disabled={locked||!applicationPacket||!voiceApiEnabled} onClick={()=>setActiveTab("application")}>Portal handoff</button><button aria-pressed={activeTab==="track"} disabled={locked||!voiceApiEnabled} onClick={()=>setActiveTab("track")}>Track Status</button><button aria-pressed={activeTab==="civic"} disabled={locked||!voiceApiEnabled} onClick={()=>setActiveTab("civic")}>Civic issue</button></nav><div className="mastActions"><ProfileMenu/></div></header>
     <div className="studioGrid"><aside className="folio"><small>CIVIC VOICE DESK</small><h1>{activeTab==="track"?"Your records":"Your grievance"}</h1><p>One conversation, from your first words to a record you can keep.</p>
     <div className="soundline" aria-hidden="true">{Array.from({length:39},(_,i)=><i key={i} style={{height:10+Math.abs(Math.sin(i*.42)*Math.cos(i*.16))*44,animationDelay:(i*-.12)+"s"}}/>)}</div>
     <ol>{["Set your language","Tell your story","Check the details","Keep your reference"].map((t,i)=><li key={t} aria-current={i===step?"step":undefined}><b>0{i+1}</b>{t}</li>)}</ol>
@@ -317,7 +318,7 @@ export default function HomePage() {
     <section className="desk" aria-label="Conversation workspace">
     {[statusError,errorMsg,recorder.error?.message,tts.ttsError].filter(Boolean).map((e,i)=><p className="notice" role="alert" key={i}>{e}</p>)}
     {systemStatus&&!systemStatus.speech_model.installed&&<p className="notice">Local Speech Model Setup Required for Whisper. You can still type.</p>}
-    {activeTab==="track"?<section aria-label="Track Grievance"><small>RECORD LOOKUP</small><h2>Find your grievance.</h2><form onSubmit={handleTrackSearch}><label>JanVoice reference ID<input aria-label="JanVoice Reference ID" value={trackId} placeholder="JV-…" onChange={e=>setTrackId(e.target.value)}/></label><button className="action">Search</button></form>{trackError&&<p role="alert">{trackError}</p>}{trackedRecord&&<div className="receipt"><small>JanVoice record · {trackedRecord.status}</small><h3>{trackedRecord.reference_id}</h3><p>{trackedRecord.complaint}</p><p>{[trackedRecord.category,trackedRecord.village,trackedRecord.district,trackedRecord.state].join(" · ")}</p>{trackedRecord.official_portal_reference&&<p className="reportedStatus"><b>Citizen-reported portal record:</b><br/>Reference {trackedRecord.official_portal_reference}<br/>Status {trackedRecord.official_status?.replaceAll("_"," ")}<br/>{trackedRecord.official_next_step||"No next step saved."}<br/>Last updated {trackedRecord.official_updated_at}</p>}<button onClick={()=>openHandoff(trackedRecord.reference_id)}>Prepare / update portal handoff</button></div>}</section>
+    {activeTab==="civic"?<CivicComplaintPanel language={language}/>:activeTab==="track"?<section aria-label="Track Grievance"><small>RECORD LOOKUP</small><h2>Find your grievance.</h2><form onSubmit={handleTrackSearch}><label>JanVoice reference ID<input aria-label="JanVoice Reference ID" value={trackId} placeholder="JV-…" onChange={e=>setTrackId(e.target.value)}/></label><button className="action">Search</button></form>{trackError&&<p role="alert">{trackError}</p>}{trackedRecord&&<div className="receipt"><small>JanVoice record · {trackedRecord.status}</small><h3>{trackedRecord.reference_id}</h3><p>{trackedRecord.complaint}</p><p>{[trackedRecord.category,trackedRecord.village,trackedRecord.district,trackedRecord.state].join(" · ")}</p>{trackedRecord.official_portal_reference&&<p className="reportedStatus"><b>Citizen-reported portal record:</b><br/>Reference {trackedRecord.official_portal_reference}<br/>Status {trackedRecord.official_status?.replaceAll("_"," ")}<br/>{trackedRecord.official_next_step||"No next step saved."}<br/>Last updated {trackedRecord.official_updated_at}</p>}<button onClick={()=>openHandoff(trackedRecord.reference_id)}>Prepare / update portal handoff</button></div>}</section>
     :activeTab==="application"&&applicationPacket?<ApplicationHandoff packet={applicationPacket} sessionId={agentState?.session_id||trackedRecord?.session_id||savedSession} onTrackingSaved={(tracking:OfficialTrackingRecord)=>{setApplicationPacket({...applicationPacket,official_tracking:tracking});if(trackedRecord)setTrackedRecord({...trackedRecord,official_service_id:tracking.official_service_id,official_portal_reference:tracking.portal_reference,official_status:tracking.status,official_next_step:tracking.next_step,official_updated_at:tracking.updated_at});}} />
     :!agentState?<><small>01 / LANGUAGE EDITION</small><h2>Which language<br/>feels like <em>home?</em></h2><p>Choose the language for your transcript and spoken replies.</p>
     <div className="editions">{languages.map(([code,name,native,greeting],i)=><button className={"edition "+(language===code?"picked":"")} key={code} lang={code} aria-pressed={language===code} onClick={()=>setLanguage(code)}><span>{code.toUpperCase()} / 0{i+1}</span><strong>{native}</strong><footer>{name} <b aria-hidden="true">{language===code?"●":"○"}</b></footer><i aria-hidden="true">{greeting}</i></button>)}</div>
@@ -338,3 +339,4 @@ export default function HomePage() {
     {resources.length>0&&activeTab==="file"&&<aside className="resources"><h3>Official service resources</h3>{resources.map(r=><article key={r.id}><a href={r.url}>{r.name} ↗</a><p>{r.notes} <a href={r.source_url}>Source</a></p></article>)}</aside>}
     </section></div></main>;
 }
+

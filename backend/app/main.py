@@ -10,7 +10,7 @@ from app.api.civic_intake import router as civic_intake_router
 from app.config import settings
 from app.database.db import init_db
 from app.utils.errors import JanVoiceError
-from app.security.auth_context import reset_current_user_id, set_current_user_id
+from app.security.auth_context import reset_current_user_email, reset_current_user_id, set_current_user_email, set_current_user_id
 from app.security.firebase import verify_bearer_token
 
 
@@ -40,7 +40,7 @@ app.add_middleware(
 async def require_firebase_identity(request: Request, call_next):
     """Protect all API routes in the hosted deployment; local development stays simple."""
     if (
-        not settings.require_firebase_auth
+        (not settings.require_firebase_auth and not request.url.path.startswith("/api/v1/"))
         or not request.url.path.startswith("/api/")
         or request.method == "OPTIONS"
     ):
@@ -63,10 +63,12 @@ async def require_firebase_identity(request: Request, call_next):
         )
 
     context_token = set_current_user_id(identity["uid"])
+    email_token = set_current_user_email(identity.get("email"))
     try:
         return await call_next(request)
     finally:
         reset_current_user_id(context_token)
+        reset_current_user_email(email_token)
 
 
 @app.exception_handler(JanVoiceError)
